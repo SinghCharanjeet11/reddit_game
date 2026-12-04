@@ -1,0 +1,28 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens – Member B owns the visual identity.
+ * TODO(Member B): pick a font, palette and button style that feel unique (not default Tailwind).
+ */
+@theme {
+  --color-ink: oklch(20% 0.02 270);
+  --color-paper: oklch(98% 0.01 90);
+  --color-accent: oklch(65% 0.2 30);
+}
+
+html,
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@layer components {
+  .btn-primary {
+    @apply rounded-full bg-accent px-6 py-3 font-semibold text-white transition active:scale-95 disabled:opacity-50;
+  }
+  .btn-secondary {
+    @apply rounded-full border border-neutral-300 px-6 py-3 font-semibold transition active:scale-95;
+  }
+}
