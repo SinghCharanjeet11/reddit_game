@@ -2,7 +2,7 @@
 
 import type { DayKey } from './api';
 
-export const GAME_NAME = 'Then & There';
+export const GAME_NAME = 'When & Where';
 
 /** Guesses per daily photo. Each try = one year + one map pin. */
 export const MAX_TRIES = 5;
@@ -27,7 +27,7 @@ export const BONUS_PER_SPARE_TRY = 10;
 /** Highest possible daily total: 100 (year) + 100 (place) + bonus for 4 spare tries. */
 export const MAX_DAILY_SCORE = 200 + BONUS_PER_SPARE_TRY * (MAX_TRIES - 1);
 
-/** Day #1 of the game – used to show "Then & There #N". */
+/** Day #1 of the game – used to show "When & Where #N". */
 export const LAUNCH_DAY: DayKey = '2026-12-04';
 
 /** Below this many players the crowd map is shown as "still forming". */

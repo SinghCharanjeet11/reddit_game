@@ -131,7 +131,7 @@ export type InitResponse = {
   type: 'init';
   postId: string;
   dayKey: DayKey;
-  /** Puzzle number shown in the UI, e.g. "Then & There #12". */
+  /** Puzzle number shown in the UI, e.g. "When & Where #12". */
   puzzleNumber: number;
   username: string | null;
   puzzle: PuzzlePrompt;
