@@ -1,30 +1,35 @@
 /**
  * The feedback rows: one per try, year on the left, place on the right.
- *
- * TODO(Member B): make each new row land with a little flip/slide, colour the
- * chips by heat, and keep it readable at 360px wide.
+ * Chips are coloured by heat; the newest row lands with a little flip.
+ * Compact on purpose: five rows must fit on a 360×640 screen with everything else.
  */
 import type { TryResult } from '../../shared/api';
-import { COMPASS_ARROW, HEAT_EMOJI } from '../../shared/geo';
+import { COMPASS_ARROW } from '../../shared/geo';
+import { HEAT_BG } from './heat';
 
 const yearHint = (t: TryResult) =>
-  t.year.direction === 'exact' ? 'exact!' : t.year.direction === 'older' ? 'older ↑' : 'younger ↓';
+  t.year.direction === 'exact' ? '✓ exact' : t.year.direction === 'older' ? '◀ older' : 'later ▶';
 
-const placeHint = (t: TryResult) =>
-  t.place.found
-    ? 'found it!'
-    : `${t.place.distanceKm.toLocaleString()} km ${t.place.compass ? COMPASS_ARROW[t.place.compass] : ''}${t.place.sameCountry ? ' · right country ✓' : ''}`;
+const km = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}k km` : `${n} km`);
+
+const placeHint = (t: TryResult) => (t.place.found ? '✓ found' : `${km(t.place.distanceKm)} ${t.place.compass ? COMPASS_ARROW[t.place.compass] : ''}`);
 
 export const TryList = ({ tries }: { tries: TryResult[] }) => (
-  <ol className="flex w-full flex-col gap-1 text-sm">
-    {tries.map((t) => (
-      <li key={t.tryNumber} className="grid grid-cols-[auto_1fr_1fr] items-center gap-2 rounded-xl bg-black/5 px-3 py-1.5 dark:bg-white/10">
-        <span className="text-neutral-500 tabular-nums">{t.tryNumber}</span>
-        <span>
-          {HEAT_EMOJI[t.year.heat]} {t.guess.year} · {yearHint(t)}
+  <ol className="flex w-full flex-col gap-1 text-[13px] leading-none [perspective:400px]" aria-label="Your tries">
+    {tries.map((t, i) => (
+      <li
+        key={t.tryNumber}
+        className={`grid grid-cols-[1.1rem_1fr_1fr] items-center gap-1.5 ${i === tries.length - 1 ? 'animate-land' : ''}`}
+        style={{ transformOrigin: 'top' }}
+      >
+        <span className="text-center text-[11px] font-semibold text-muted tabular-nums">{t.tryNumber}</span>
+        <span className={`flex h-7 items-center justify-between gap-1 rounded-md border px-2 ${HEAT_BG[t.year.heat]}`}>
+          <b className="tabular-nums">{t.guess.year}</b>
+          <span className="text-[12px]">{yearHint(t)}</span>
         </span>
-        <span>
-          {HEAT_EMOJI[t.place.heat]} {placeHint(t)}
+        <span className={`flex h-7 items-center justify-between gap-1 rounded-md border px-2 ${HEAT_BG[t.place.heat]}`}>
+          <b className="tabular-nums">{placeHint(t)}</b>
+          {t.place.sameCountry && !t.place.found && <span className="text-[11px]" title="Right country">✓ country</span>}
         </span>
       </li>
     ))}

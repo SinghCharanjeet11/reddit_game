@@ -1,18 +1,17 @@
 /**
- * The whole game on one screen: photo, year, map, feedback, submit.
- * Everything must fit one phone viewport (360×640) without scrolling, inside the Reddit app.
+ * The whole game on one screen: photo, feedback, then a "When / Where" panel and one button.
+ * Fits a 360×640 phone viewport without scrolling: the photo takes whatever height is left.
  *
- * TODO(Member B):
- *  - layout: photo on top, year + map below; maybe tabs "When" / "Where" if it doesn't fit
- *  - lock a part once it's found (year exact or place found) so the player only works on the other
- *  - after the last try, hold the final feedback ~1s, then "See the answer"
+ * A part is locked once it's found (exact year, or pin within FOUND_KM), so the player
+ * only works on the other. After the last try the full photo develops, then "See the answer".
  */
-import { useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Guess, InitResponse, LatLng, TryResult } from '../../shared/api';
-import { yearFound, placeFound } from '../../shared/geo';
-import { GAME_NAME, MAX_TRIES } from '../../shared/game';
+import { isSolved } from '../../shared/geo';
+import { GAME_NAME, MAX_TRIES, YEAR_MAX, YEAR_MIN } from '../../shared/game';
 import { MapPicker, type MapMarker } from '../components/MapPicker';
 import { PhotoReveal } from '../components/PhotoReveal';
+import { HEAT_DOT } from '../components/heat';
 import { TryList } from '../components/TryList';
 import { YearPicker } from '../components/YearPicker';
 
@@ -24,64 +23,163 @@ type Props = {
   error: string | null;
   onGuess: (guess: Guess) => void;
   onSeeResults: () => void;
+  onHelp: () => void;
 };
 
-export const Play = ({ init, tries, finished, busy, error, onGuess, onSeeResults }: Props) => {
+type Tab = 'when' | 'where';
+
+/** The years still possible after the feedback so far. */
+const yearBounds = (tries: TryResult[]) => {
+  let min = YEAR_MIN;
+  let max = YEAR_MAX;
+  for (const t of tries) {
+    if (t.year.direction === 'older') max = Math.min(max, t.guess.year - 1);
+    if (t.year.direction === 'younger') min = Math.max(min, t.guess.year + 1);
+  }
+  return { min, max: Math.max(min, max) };
+};
+
+export const Play = ({ init, tries, finished, busy, error, onGuess, onSeeResults, onHelp }: Props) => {
   const last = tries[tries.length - 1];
-  const [year, setYear] = useState(last?.guess.year ?? 1950);
+  const yearTry = tries.find((t) => t.year.direction === 'exact');
+  const placeTry = tries.find((t) => t.place.found);
+
+  const [year, setYear] = useState(yearTry?.guess.year ?? last?.guess.year ?? 1950);
   const [pin, setPin] = useState<LatLng | null>(null);
   const [country, setCountry] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>(yearTry ? 'where' : 'when');
+  const [canLeave, setCanLeave] = useState(false);
 
-  const markers: MapMarker[] = tries.map((t) => ({ at: t.guess.location, tone: t.place.heat }));
-  const yearDone = yearFound(tries);
-  const placeDone = placeFound(tries);
-  const placeLocked = placeDone && last ? last.guess.location : null;
+  // After each answer from the server: keep the found year, go to whichever part is still open.
+  const [seenTries, setSeenTries] = useState(tries.length);
+  if (seenTries !== tries.length) {
+    setSeenTries(tries.length);
+    if (yearTry) setYear(yearTry.guess.year);
+    setTab(yearTry ? 'where' : 'when');
+  }
+
+  // Hold the final feedback for a moment before offering the answer.
+  useEffect(() => {
+    if (!finished) return;
+    const t = setTimeout(() => setCanLeave(true), 1400);
+    return () => clearTimeout(t);
+  }, [finished]);
+
+  const bounds = yearBounds(tries);
+  const markers: MapMarker[] = tries
+    .filter((t) => t !== placeTry)
+    .map((t) => ({ at: t.guess.location, tone: t.place.heat, label: String(t.tryNumber), arrow: t.place.compass }));
+  if (placeTry) markers.push({ at: placeTry.guess.location, tone: 'exact', label: '✓' });
+
+  const location = placeTry?.guess.location ?? pin;
+  const ready = location !== null;
 
   const submit = () => {
-    const location = pin ?? placeLocked;
-    if (!location) return;
-    onGuess({ year, location, country });
+    if (!ready) {
+      setTab('where');
+      return;
+    }
+    onGuess({ year, location, country: placeTry ? placeTry.guess.country : country });
     setPin(null);
+    setCountry(null);
   };
 
+  const triesLeft = MAX_TRIES - tries.length;
+
   return (
-    <div className="flex h-full flex-col gap-3 overflow-y-auto p-4">
-      <header className="flex items-baseline justify-between">
-        <h1 className="text-lg font-bold">
-          {GAME_NAME} #{init.puzzleNumber}
+    <div className="mx-auto flex h-full max-w-xl flex-col gap-2 p-3">
+      <header className="flex items-center justify-between">
+        <h1 className="title flex items-center gap-1.5 text-lg">
+          {GAME_NAME} <span className="text-muted">#{init.puzzleNumber}</span>
+          <button type="button" onClick={onHelp} aria-label="How to play" className="grid h-6 w-6 place-items-center rounded-full border border-line font-sans text-xs text-muted">
+            ?
+          </button>
         </h1>
-        <span className="text-sm text-neutral-500 tabular-nums">
-          Try {Math.min(tries.length + 1, MAX_TRIES)} of {MAX_TRIES}
-        </span>
+        <div className="flex items-center gap-1" aria-label={`${tries.length} of ${MAX_TRIES} tries used`}>
+          {Array.from({ length: MAX_TRIES }, (_, i) => {
+            const t = tries[i];
+            return (
+              <span
+                key={i}
+                className={`h-2.5 w-2.5 rounded-full border ${
+                  t ? `${HEAT_DOT[worst(t)]} border-transparent` : 'border-muted/60'
+                }`}
+              />
+            );
+          })}
+        </div>
       </header>
 
-      <PhotoReveal puzzle={init.puzzle} triesUsed={tries.length} full={finished} />
-      {init.puzzle.teaser && <p className="text-sm text-neutral-500">{init.puzzle.teaser}</p>}
+      <PhotoReveal puzzle={init.puzzle} triesUsed={tries.length} full={finished} className="min-h-[110px] w-full flex-1" />
+      {init.puzzle.teaser && !finished && <p className="text-center text-xs text-muted italic">“{init.puzzle.teaser}”</p>}
 
       <TryList tries={tries} />
 
       {finished ? (
-        <button className="btn-primary" onClick={onSeeResults}>
-          See the answer
-        </button>
-      ) : (
-        <>
-          <YearPicker value={year} onChange={setYear} disabled={busy || yearDone} />
-          <MapPicker
-            value={pin}
-            markers={markers}
-            disabled={busy || placeDone}
-            onChange={(at, c) => {
-              setPin(at);
-              setCountry(c);
-            }}
-          />
-          {error && <p className="text-sm text-red-600">Couldn't send that guess. Try again.</p>}
-          <button className="btn-primary" disabled={busy || (!pin && !placeLocked)} onClick={submit}>
-            {busy ? 'Checking…' : pin || placeLocked ? 'Guess' : 'Drop a pin on the map'}
+        <div className="flex animate-fade-up flex-col items-center gap-2 pt-1">
+          <p className="title text-xl">{isSolved(tries) ? `Got it in ${tries.length}! 🎉` : 'Out of tries. Let’s see…'}</p>
+          <button className={`btn-primary w-full transition-opacity ${canLeave ? '' : 'opacity-0'}`} onClick={onSeeResults} disabled={!canLeave}>
+            See the answer →
           </button>
-        </>
+        </div>
+      ) : (
+        <section className="flex flex-col gap-2">
+          <div role="tablist" className="grid grid-cols-2 gap-1 rounded-full border border-line bg-card p-1 text-sm">
+            <TabButton active={tab === 'when'} onClick={() => setTab('when')} done={!!yearTry}>
+              📅 When · <b className="tabular-nums">{year}</b>
+            </TabButton>
+            <TabButton active={tab === 'where'} onClick={() => setTab('where')} done={!!placeTry}>
+              📍 Where · {placeTry ? <b>found</b> : pin ? <b>pinned</b> : <span className="text-muted">tap map</span>}
+            </TabButton>
+          </div>
+
+          <div className="relative h-[164px]">
+            {tab === 'when' ? (
+              <div className="flex h-full flex-col justify-center">
+                <YearPicker value={year} onChange={setYear} disabled={busy} locked={!!yearTry} bounds={bounds} />
+              </div>
+            ) : (
+              <MapPicker
+                className="h-full w-full"
+                value={placeTry ? null : pin}
+                markers={markers}
+                disabled={busy || !!placeTry}
+                focus={last?.guess.location ?? null}
+                onChange={(at, c) => {
+                  setPin(at);
+                  setCountry(c);
+                }}
+              />
+            )}
+          </div>
+
+          {error && <p className="text-center text-xs text-cold">Couldn’t send that guess. Check your connection and try again.</p>}
+          <button className="btn-primary w-full" disabled={busy} onClick={submit}>
+            {busy
+              ? 'Developing…'
+              : !ready
+                ? 'Next: drop a pin 📍'
+                : `Guess ${year}${triesLeft === 1 ? ' · last try!' : ` · ${triesLeft} tries left`}`}
+          </button>
+        </section>
       )}
     </div>
   );
 };
+
+/** The colour for a try's dot in the header: the colder of its two chips. */
+const ORDER = ['cold', 'cool', 'warm', 'hot', 'exact'] as const;
+const worst = (t: TryResult) => ORDER[Math.min(ORDER.indexOf(t.year.heat), ORDER.indexOf(t.place.heat))]!;
+
+const TabButton = ({ active, done, onClick, children }: { active: boolean; done: boolean; onClick: () => void; children: ReactNode }) => (
+  <button
+    type="button"
+    role="tab"
+    aria-selected={active}
+    onClick={onClick}
+    className={`truncate rounded-full px-2 py-1.5 transition ${active ? 'bg-ink text-paper shadow' : 'text-ink'} ${done ? 'ring-1 ring-exact' : ''}`}
+  >
+    {done && '✓ '}
+    {children}
+  </button>
+);
