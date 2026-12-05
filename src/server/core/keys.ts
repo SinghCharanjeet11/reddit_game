@@ -11,29 +11,27 @@ export const keys = {
   dayPost: (day: DayKey) => `day:post:${day}`,
   /** dayKey → pinned "scores" comment id */
   dayPinnedComment: (day: DayKey) => `day:pinned:${day}`,
-  /** JSON string[] – words chosen for a day (frozen once the day starts) */
-  dayWords: (day: DayKey) => `day:words:${day}`,
+  /** JSON Puzzle – the full puzzle for a day, frozen once the day starts */
+  dayPuzzle: (day: DayKey) => `day:puzzle:${day}`,
 
-  /** hash: L, a, b, n  (scaled ints) – running OKLab sum of all picks for one word */
-  crowdSum: (day: DayKey, index: number) => `crowd:sum:${day}:${index}`,
-  /** hash: bucket → count */
-  crowdHue: (day: DayKey, index: number) => `crowd:hue:${day}:${index}`,
-  /** zset with random scores → cheap random sample of picks */
-  crowdSample: (day: DayKey, index: number) => `crowd:sample:${day}:${index}`,
+  /** hash: decade bucket → count of first-try years */
+  crowdYears: (day: DayKey) => `crowd:years:${day}`,
+  /** zset with random scores → cheap random sample of first-try pins */
+  crowdPins: (day: DayKey) => `crowd:pins:${day}`,
+  /** hash: players (started), finished, totalScore */
+  crowdTotals: (day: DayKey) => `crowd:totals:${day}`,
 
-  /** hash: index → JSON PlayerResult */
-  playerDay: (day: DayKey, userId: string) => `player:day:${day}:${userId}`,
+  /** JSON TryResult[] – a player's tries for one day */
+  playerTries: (day: DayKey, userId: string) => `player:tries:${day}:${userId}`,
   /** hash: streak, bestStreak, gamesPlayed, totalScore, lastDay */
   playerStats: (userId: string) => `player:stats:${userId}`,
 
   /** zset: username → daily total */
   leaderboard: (day: DayKey) => `lb:${day}`,
 
-  /** zset: dayKey → epoch (days that have a finished crowd colour) */
-  dictionaryDays: () => 'dict:days',
+  /** zset: dayKey → epoch (days that have a post, for the archive) */
+  archiveDays: () => 'archive:days',
 
-  /** zset: word → votes (community suggestions for future days) */
-  suggestions: () => 'suggest:words',
-  /** JSON string[] – mod-curated queue that overrides the built-in word bank */
-  wordQueue: () => 'words:queue',
+  /** JSON Puzzle[] – mod-curated queue that is used before the built-in photo bank */
+  puzzleQueue: () => 'puzzles:queue',
 } as const;

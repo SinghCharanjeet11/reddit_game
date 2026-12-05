@@ -3,6 +3,7 @@
 /*
  * Design tokens – Member B owns the visual identity.
  * TODO(Member B): pick a font, palette and button style that feel unique (not default Tailwind).
+ * Idea: old photo album / darkroom: warm paper, sepia ink, a red safelight accent.
  */
 @theme {
   --color-ink: oklch(20% 0.02 270);

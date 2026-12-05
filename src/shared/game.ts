@@ -2,19 +2,42 @@
 
 import type { DayKey } from './api';
 
-export const GAME_NAME = 'Hue Knew?';
+export const GAME_NAME = 'Then & There';
 
-/** Words per daily puzzle. */
-export const WORDS_PER_DAY = 5;
+/** Guesses per daily photo. Each try = one year + one map pin. */
+export const MAX_TRIES = 5;
 
-/** Day #1 of the game – used to show "Hue Knew? #N". */
+/** Earliest and latest year a player can pick. */
+export const YEAR_MIN = 1850;
+export const YEAR_MAX = new Date().getUTCFullYear();
+
+/** A pin this close (km) to the real spot counts as "found". */
+export const FOUND_KM = 25;
+
+/**
+ * Photo zoom per try (the crop-reveal twist): try 1 sees a tight crop,
+ * every wrong try zooms out, the full photo is shown when the day is over.
+ * Index = tries already used. The photo is scaled around `puzzle.focus`.
+ */
+export const REVEAL_ZOOM = [3.2, 2.4, 1.8, 1.35, 1.1] as const;
+
+/** Extra points for each try you did not need (only when both year and place are found). */
+export const BONUS_PER_SPARE_TRY = 10;
+
+/** Highest possible daily total: 100 (year) + 100 (place) + bonus for 4 spare tries. */
+export const MAX_DAILY_SCORE = 200 + BONUS_PER_SPARE_TRY * (MAX_TRIES - 1);
+
+/** Day #1 of the game – used to show "Then & There #N". */
 export const LAUNCH_DAY: DayKey = '2026-12-04';
 
-/** Below this many answers the crowd result is shown as "still forming". */
+/** Below this many players the crowd map is shown as "still forming". */
 export const MIN_CROWD_FOR_CONFIDENCE = 5;
 
-/** How many individual picks the server samples for the reveal animation. */
-export const CROWD_SAMPLE_SIZE = 60;
+/** How many crowd pins the server samples for the end-of-day heat map. */
+export const CROWD_SAMPLE_SIZE = 150;
+
+/** Year histogram bucket size (years). */
+export const YEAR_BUCKET = 10;
 
 export const toDayKey = (date: Date): DayKey => date.toISOString().slice(0, 10);
 

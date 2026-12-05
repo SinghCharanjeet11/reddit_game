@@ -1,21 +1,25 @@
-/** Per-player state: today's answers, streaks and lifetime stats. */
+/** Per-player state: today's tries, streaks and lifetime stats. */
 import { redis } from '@devvit/web/server';
-import type { DayKey, PlayerResult, PlayerStats } from '../../shared/api';
-import { sanitize } from '../../shared/color';
+import type { DayKey, PlayerStats, TryResult } from '../../shared/api';
 import { addDays } from '../../shared/game';
 import { keys } from './keys';
 
-export const getPlayerResults = async (day: DayKey, userId: string): Promise<PlayerResult[]> => {
-  const raw = await redis.hGetAll(keys.playerDay(day, userId));
-  return Object.values(raw)
-    .map(parseResult)
-    .filter((r): r is PlayerResult => r !== null)
-    .sort((x, y) => x.index - y.index);
+export const getPlayerTries = async (day: DayKey, userId: string): Promise<TryResult[]> => {
+  const raw = await redis.get(keys.playerTries(day, userId));
+  if (!raw) return [];
+  try {
+    const value: unknown = JSON.parse(raw);
+    return Array.isArray(value) ? (value as TryResult[]) : [];
+  } catch {
+    return [];
+  }
 };
 
-export const savePlayerResult = async (day: DayKey, userId: string, result: PlayerResult) => {
-  await redis.hSet(keys.playerDay(day, userId), { [String(result.index)]: JSON.stringify(result) });
+export const savePlayerTries = async (day: DayKey, userId: string, tries: TryResult[]) => {
+  await redis.set(keys.playerTries(day, userId), JSON.stringify(tries));
 };
+
+export const EMPTY_STATS: PlayerStats = { streak: 0, bestStreak: 0, gamesPlayed: 0, averageScore: 0 };
 
 export const getPlayerStats = async (userId: string): Promise<PlayerStats> => {
   const raw = await redis.hGetAll(keys.playerStats(userId));
@@ -29,15 +33,20 @@ export const getPlayerStats = async (userId: string): Promise<PlayerStats> => {
 };
 
 /**
- * Call once when a player finishes a day.
+ * Call once when a player's day ends.
  * Streak continues if their previous finished day was yesterday.
- * TODO(Member A): mirror streak into user flair (see flair.ts).
+ * Returns `firstTime: false` if this day was already counted (safe to call twice).
  */
-export const completeDay = async (day: DayKey, userId: string, dailyScore: number): Promise<PlayerStats> => {
+export const completeDay = async (
+  day: DayKey,
+  userId: string,
+  dailyScore: number
+): Promise<{ stats: PlayerStats; firstTime: boolean }> => {
   const key = keys.playerStats(userId);
   const raw = await redis.hGetAll(key);
-  if (raw.lastDay === day) return getPlayerStats(userId); // already counted
+  if (raw.lastDay === day) return { stats: await getPlayerStats(userId), firstTime: false };
 
+  // TODO(Member A): replaying an OLD post must not reset a streak – only count `day === todayKey()` for streaks.
   const streak = raw.lastDay === addDays(day, -1) ? Number(raw.streak ?? 0) + 1 : 1;
   const bestStreak = Math.max(streak, Number(raw.bestStreak ?? 0));
 
@@ -48,18 +57,5 @@ export const completeDay = async (day: DayKey, userId: string, dailyScore: numbe
     gamesPlayed: String(Number(raw.gamesPlayed ?? 0) + 1),
     totalScore: String(Number(raw.totalScore ?? 0) + dailyScore),
   });
-  return getPlayerStats(userId);
-};
-
-const parseResult = (raw: string): PlayerResult | null => {
-  try {
-    const v: unknown = JSON.parse(raw);
-    if (typeof v !== 'object' || v === null) return null;
-    const { index, score, color } = v as Record<string, unknown>;
-    const c = sanitize(color);
-    if (typeof index !== 'number' || typeof score !== 'number' || !c) return null;
-    return { index, score, color: c };
-  } catch {
-    return null;
-  }
+  return { stats: await getPlayerStats(userId), firstTime: true };
 };

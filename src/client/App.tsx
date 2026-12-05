@@ -1,37 +1,44 @@
 /** Screen router for the expanded game view. */
 import { useState, type ReactNode } from 'react';
 import { useGame } from './hooks/useGame';
-import { Dictionary } from './screens/Dictionary';
+import { Archive } from './screens/Archive';
 import { Onboarding } from './screens/Onboarding';
 import { Play } from './screens/Play';
 import { Results } from './screens/Results';
-import { Reveal } from './screens/Reveal';
 
 export const App = () => {
   const { state, actions } = useGame();
-  const [showDictionary, setShowDictionary] = useState(false);
-  const word = state.init?.words[state.index];
+  const [showArchive, setShowArchive] = useState(false);
 
-  if (showDictionary) return <Dictionary onBack={() => setShowDictionary(false)} />;
+  if (showArchive) return <Archive onBack={() => setShowArchive(false)} />;
 
   switch (state.phase) {
     case 'loading':
-      return <Centered>Mixing today's paint…</Centered>;
+      return <Centered>Developing today's photo…</Centered>;
     case 'error':
       return <Centered>Something went wrong. Please reopen the post.</Centered>;
     case 'onboarding':
       return <Onboarding onDone={actions.finishOnboarding} />;
     case 'play':
-      return word ? (
-        <Play key={word.index} word={word} busy={state.busy} onSubmit={(c) => void actions.submitPick(c)} />
-      ) : null;
-    case 'reveal':
-      return word && state.lastPick ? (
-        <Reveal word={word} pick={state.lastPick} busy={state.busy} onNext={() => void actions.next()} />
+      return state.init ? (
+        <Play
+          init={state.init}
+          tries={state.tries}
+          finished={state.summary !== null}
+          busy={state.busy}
+          error={state.error}
+          onGuess={(g) => void actions.submitGuess(g)}
+          onSeeResults={actions.showResults}
+        />
       ) : null;
     case 'results':
-      return state.init && state.finish ? (
-        <Results init={state.init} finish={state.finish} onOpenDictionary={() => setShowDictionary(true)} />
+      return state.init && state.summary ? (
+        <Results
+          init={state.init}
+          tries={state.tries}
+          summary={state.summary}
+          onOpenArchive={() => setShowArchive(true)}
+        />
       ) : null;
   }
 };

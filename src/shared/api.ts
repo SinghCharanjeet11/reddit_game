@@ -12,9 +12,9 @@
  * ─────────────────────────────────────────────────────────────────────────
  */
 
-import type { Oklch } from './color';
+import type { ScoreBreakdown } from './geo';
 
-/** `YYYY-MM-DD` in UTC. One puzzle per day. */
+/** `YYYY-MM-DD` in UTC. One photo per day. */
 export type DayKey = string;
 
 export type ErrorResponse = {
@@ -22,45 +22,91 @@ export type ErrorResponse = {
   message: string;
 };
 
-/** One word in today's set, as the client sees it before playing. */
-export type PromptWord = {
-  index: number;
-  word: string;
+export type LatLng = { lat: number; lng: number };
+
+/** One try: a year and a pin. `country` is the ISO 3166-1 alpha-2 code of the tapped country, if the map knows it. */
+export type Guess = {
+  year: number;
+  location: LatLng;
+  country: string | null;
 };
 
-/** Crowd statistics for a single word. */
-export type CrowdStats = {
-  /** Number of players who have answered this word. */
-  count: number;
-  /** Average colour of every pick (perceptual mean, OKLab space). */
-  mean: Oklch | null;
-  /**
-   * Coarse heat-map of picks: hue bucket (0..HUE_BUCKETS-1) → count.
-   * Lets the client draw "where the crowd landed" without shipping every pick.
-   */
-  hueHistogram: number[];
-  /** A small random sample of individual picks for the glowing "cloud" reveal. */
-  sample: Oklch[];
+/** How close a guess was. Drives colours: cold 🟥 · cool 🟧 · warm 🟨 · hot 🟩 · exact ✅ */
+export type Heat = 'cold' | 'cool' | 'warm' | 'hot' | 'exact';
+
+export type Compass = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW';
+
+export type YearFeedback = {
+  /** 'older' = the photo is older than your guess (go earlier); 'younger' = go later. */
+  direction: 'older' | 'younger' | 'exact';
+  /** Years off. */
+  diff: number;
+  heat: Heat;
 };
 
-export type PlayerPick = {
-  index: number;
-  color: Oklch;
+export type PlaceFeedback = {
+  distanceKm: number;
+  /** Which way the real place is from your pin; null once found. */
+  compass: Compass | null;
+  heat: Heat;
+  /** True when you tapped the right country (even if the pin is far). */
+  sameCountry: boolean;
+  found: boolean;
 };
 
-export type PlayerResult = {
-  index: number;
-  color: Oklch;
-  /** 0..100 – closeness to the crowd at the time of answering. */
-  score: number;
+export type TryResult = {
+  /** 1-based. */
+  tryNumber: number;
+  guess: Guess;
+  year: YearFeedback;
+  place: PlaceFeedback;
+};
+
+/** What the player sees while playing – never contains the answer. */
+export type PuzzlePrompt = {
+  /** Image path or URL, relative to the client (e.g. "photos/2026-12-09.jpg"). */
+  image: string;
+  /** Where the crop-reveal zooms in, as fractions of the image (0..1). Pick a real clue. */
+  focus: { x: number; y: number };
+  /** Optional nudge shown from the start, e.g. "A big day for this city". Keep it vague. */
+  teaser: string | null;
+};
+
+/** Sent only once the day is over for this player. */
+export type PuzzleAnswer = {
+  year: number;
+  location: LatLng;
+  /** Human-readable place, e.g. "Kitty Hawk, North Carolina". */
+  place: string;
+  /** ISO 3166-1 alpha-2, e.g. "US". */
+  country: string;
+  /** What the photo shows, e.g. "The first powered flight". */
+  title: string;
+  /** Photographer / archive credit line. Required: we only use public-domain or openly licensed photos. */
+  credit: string;
+  /** Link to the source page (archive record). */
+  sourceUrl: string;
 };
 
 export type PlayerStats = {
   streak: number;
   bestStreak: number;
   gamesPlayed: number;
-  /** Average daily score, 0..100. */
+  /** Average daily total. */
   averageScore: number;
+};
+
+/** End-of-day crowd view: where and when everybody guessed on their FIRST try. */
+export type CrowdStats = {
+  players: number;
+  /** Sample of first-try pins for the heat map. */
+  pins: LatLng[];
+  /** First-try years bucketed by YEAR_BUCKET from YEAR_MIN. */
+  yearHistogram: number[];
+  /** Average daily total of everyone who finished. */
+  averageScore: number;
+  /** 0..100: share of finished players you beat (null until you finish). */
+  percentile: number | null;
 };
 
 export type LeaderboardEntry = {
@@ -69,11 +115,15 @@ export type LeaderboardEntry = {
   score: number;
 };
 
-/** Bonus round: guess which word yesterday's crowd colour belongs to. */
-export type BonusRound = {
-  dayKey: DayKey;
-  color: Oklch;
-  options: string[];
+export type DaySummary = {
+  answer: PuzzleAnswer;
+  score: ScoreBreakdown;
+  solved: boolean;
+  stats: PlayerStats;
+  rank: number | null;
+  crowd: CrowdStats;
+  /** Spoiler-free emoji grid, ready to paste. */
+  grid: string;
 };
 
 // ── GET /api/init ──────────────────────────────────────────────────────────
@@ -81,42 +131,33 @@ export type InitResponse = {
   type: 'init';
   postId: string;
   dayKey: DayKey;
-  /** Puzzle number shown in the UI, e.g. "Hue Knew? #12". */
+  /** Puzzle number shown in the UI, e.g. "Then & There #12". */
   puzzleNumber: number;
   username: string | null;
-  words: PromptWord[];
-  /** Present when the player already finished today's puzzle. */
-  results: PlayerResult[] | null;
+  puzzle: PuzzlePrompt;
+  /** Tries already made today (lets a player resume). */
+  tries: TryResult[];
+  /** Present when the player already finished today. */
+  summary: DaySummary | null;
   stats: PlayerStats;
-  bonus: BonusRound | null;
+  /** How many people have played today (for the splash). */
+  playersToday: number;
 };
 
-// ── POST /api/pick ─────────────────────────────────────────────────────────
-export type PickRequest = PlayerPick;
+// ── POST /api/guess ────────────────────────────────────────────────────────
+export type GuessRequest = Guess;
 
-export type PickResponse = {
-  type: 'pick';
-  result: PlayerResult;
-  crowd: CrowdStats;
+export type GuessResponse = {
+  type: 'guess';
+  result: TryResult;
+  tries: TryResult[];
+  triesLeft: number;
+  /** Present once this guess ends the day (solved or out of tries). */
+  summary: DaySummary | null;
 };
-
-// ── POST /api/finish ───────────────────────────────────────────────────────
-/** Called after the last word: stores the daily total, updates streak + leaderboard. */
-export type FinishResponse = {
-  type: 'finish';
-  totalScore: number;
-  results: PlayerResult[];
-  crowdMeans: (Oklch | null)[];
-  stats: PlayerStats;
-  rank: number | null;
-};
-
-// ── POST /api/bonus ────────────────────────────────────────────────────────
-export type BonusRequest = { dayKey: DayKey; guess: string };
-export type BonusResponse = { type: 'bonus'; correct: boolean; answer: string };
 
 // ── POST /api/share ────────────────────────────────────────────────────────
-/** Posts the player's result as a reply under the app's pinned comment. */
+/** Posts the player's emoji grid as a reply under the app's pinned comment. */
 export type ShareResponse = { type: 'share'; commentUrl: string | null };
 
 // ── GET /api/leaderboard ───────────────────────────────────────────────────
@@ -127,32 +168,27 @@ export type LeaderboardResponse = {
   me: LeaderboardEntry | null;
 };
 
-// ── GET /api/dictionary ────────────────────────────────────────────────────
-/** The Community Colour Dictionary: every past word and the colour the crowd gave it. */
-export type DictionaryEntry = {
-  word: string;
+// ── GET /api/archive ───────────────────────────────────────────────────────
+/** The photo album: every PAST day, with its answer and how the crowd did. */
+export type ArchiveEntry = {
   dayKey: DayKey;
-  color: Oklch;
-  count: number;
+  puzzleNumber: number;
+  image: string;
+  answer: PuzzleAnswer;
+  players: number;
+  averageScore: number;
 };
 
-export type DictionaryResponse = {
-  type: 'dictionary';
-  entries: DictionaryEntry[];
+export type ArchiveResponse = {
+  type: 'archive';
+  entries: ArchiveEntry[];
 };
-
-// ── POST /api/suggest ──────────────────────────────────────────────────────
-export type SuggestRequest = { word: string };
-export type SuggestResponse = { type: 'suggest'; accepted: boolean; message: string };
 
 /** Every endpoint path in one place, so client and server never drift. */
 export const ROUTES = {
   init: '/api/init',
-  pick: '/api/pick',
-  finish: '/api/finish',
-  bonus: '/api/bonus',
+  guess: '/api/guess',
   share: '/api/share',
   leaderboard: '/api/leaderboard',
-  dictionary: '/api/dictionary',
-  suggest: '/api/suggest',
+  archive: '/api/archive',
 } as const;

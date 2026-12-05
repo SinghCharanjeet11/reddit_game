@@ -1,27 +1,33 @@
 /**
- * End-of-day result card. Judges want ONE clear end screen with a meaningful next step.
+ * End-of-day screen. Judges want ONE clear end screen with a meaningful next step.
  *
  * TODO(Member B):
- *  - beautiful "your palette vs the crowd's palette" card (this is the screenshot people share)
- *  - streak flame, rank, "come back tomorrow" countdown to 00:00 UTC
- *  - share button → api.share() (posts reply under pinned comment), then toast
- *  - secondary: leaderboard, Colour Dictionary, suggest a word, bonus round
+ *  - the full photo, its title, year, place, and the credit line (credit is REQUIRED on screen)
+ *  - score breakdown: year · place · bonus, counting up
+ *  - crowd map: everyone's first pins as a heat map + your tries + the answer pin
+ *  - crowd years: histogram with the answer marked
+ *  - "You beat 72% of players", streak flame, rank, countdown to the next photo (00:00 UTC)
+ *  - share button → api.share() (posts the emoji grid under the pinned comment), then toast
+ *  - secondary: leaderboard sheet, photo archive
  */
 import { showToast } from '@devvit/web/client';
 import { useState } from 'react';
-import type { FinishResponse, InitResponse } from '../../shared/api';
-import { GAME_NAME } from '../../shared/game';
-import { Swatch } from '../components/CrowdCloud';
+import type { DaySummary, InitResponse, TryResult } from '../../shared/api';
+import { GAME_NAME, MAX_TRIES, MIN_CROWD_FOR_CONFIDENCE } from '../../shared/game';
 import { api } from '../api/client';
+import { MapPicker, type MapMarker } from '../components/MapPicker';
+import { PhotoReveal } from '../components/PhotoReveal';
 
 type Props = {
   init: InitResponse;
-  finish: FinishResponse;
-  onOpenDictionary: () => void;
+  tries: TryResult[];
+  summary: DaySummary;
+  onOpenArchive: () => void;
 };
 
-export const Results = ({ init, finish, onOpenDictionary }: Props) => {
+export const Results = ({ init, tries, summary, onOpenArchive }: Props) => {
   const [sharing, setSharing] = useState(false);
+  const { answer, score, crowd } = summary;
 
   const share = async () => {
     setSharing(true);
@@ -35,33 +41,47 @@ export const Results = ({ init, finish, onOpenDictionary }: Props) => {
     }
   };
 
+  const markers: MapMarker[] = [
+    ...crowd.pins.map((at): MapMarker => ({ at, tone: 'crowd' })),
+    ...tries.map((t): MapMarker => ({ at: t.guess.location, tone: t.place.heat })),
+    { at: answer.location, tone: 'answer' },
+  ];
+
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-5 p-6">
-      <h2 className="text-xl font-bold">
-        {GAME_NAME} #{init.puzzleNumber}
-      </h2>
-      <p className="text-5xl font-black tabular-nums">{finish.totalScore}</p>
-      <div className="flex flex-col gap-2">
-        {finish.results.map((r) => {
-          const crowd = finish.crowdMeans[r.index];
-          return (
-            <div key={r.index} className="flex items-center gap-3">
-              <span className="w-28 truncate text-sm">{init.words[r.index]?.word}</span>
-              <Swatch label="You" color={r.color} />
-              {crowd && <Swatch label="Crowd" color={crowd} />}
-            </div>
-          );
-        })}
+    <div className="flex h-full flex-col gap-3 overflow-y-auto p-4">
+      <h1 className="text-lg font-bold">
+        {GAME_NAME} #{init.puzzleNumber} · {summary.solved ? `${tries.length}/${MAX_TRIES}` : `X/${MAX_TRIES}`}
+      </h1>
+      <PhotoReveal puzzle={init.puzzle} triesUsed={tries.length} full />
+      <div>
+        <p className="text-xl font-bold">
+          {answer.place}, {answer.year}
+        </p>
+        <p className="text-sm">{answer.title}</p>
+        <p className="text-xs text-neutral-500">{answer.credit}</p>
       </div>
+
+      <p className="text-4xl font-black tabular-nums">{score.total}</p>
       <p className="text-sm text-neutral-500">
-        🔥 {finish.stats.streak} day streak{finish.rank ? ` · #${finish.rank} today` : ''}
+        Year {score.year} · Place {score.place} · Bonus {score.bonus}
       </p>
-      <div className="flex gap-3">
+
+      <MapPicker value={null} markers={markers} />
+      <p className="text-sm text-neutral-500">
+        {crowd.players < MIN_CROWD_FOR_CONFIDENCE
+          ? 'The crowd is still forming.'
+          : `${crowd.players.toLocaleString()} players${crowd.percentile !== null ? ` · you beat ${crowd.percentile}%` : ''}`}
+        {` · 🔥 ${summary.stats.streak} day streak`}
+        {summary.rank ? ` · #${summary.rank} today` : ''}
+      </p>
+      <pre className="text-lg leading-tight">{summary.grid}</pre>
+
+      <div className="flex flex-wrap gap-3">
         <button className="btn-primary" disabled={sharing} onClick={() => void share()}>
-          Share my palette
+          Share my grid
         </button>
-        <button className="btn-secondary" onClick={onOpenDictionary}>
-          Colour Dictionary
+        <button className="btn-secondary" onClick={onOpenArchive}>
+          Past photos
         </button>
       </div>
     </div>

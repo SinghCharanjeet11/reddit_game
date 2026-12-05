@@ -1,6 +1,6 @@
 {
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
-  "name": "hue-knew",
+  "name": "then-and-there",
   "post": {
     "dir": "dist/client",
     "entrypoints": {
@@ -20,23 +20,23 @@
   "menu": {
     "items": [
       {
-        "label": "Hue Knew: create today's post",
+        "label": "Then & There: create today's post",
         "description": "Creates today's daily puzzle post if it doesn't exist yet",
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/post-create"
       },
       {
-        "label": "Hue Knew: queue words",
-        "description": "Add words for upcoming days",
+        "label": "Then & There: queue a photo",
+        "description": "Add a photo puzzle for an upcoming day",
         "location": "subreddit",
         "forUserType": "moderator",
-        "endpoint": "/internal/menu/queue-words"
+        "endpoint": "/internal/menu/queue-photo"
       }
     ]
   },
   "forms": {
-    "queueWordsForm": "/internal/form/queue-words"
+    "queuePhotoForm": "/internal/form/queue-photo"
   },
   "triggers": {
     "onAppInstall": "/internal/triggers/on-app-install"

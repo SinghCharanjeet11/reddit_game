@@ -6,23 +6,24 @@ import { Hono, type Context } from 'hono';
 import { context, reddit, redis } from '@devvit/web/server';
 import {
   ROUTES,
-  type BonusResponse,
-  type DictionaryResponse,
+  type ArchiveEntry,
+  type ArchiveResponse,
+  type DayKey,
+  type DaySummary,
   type ErrorResponse,
-  type FinishResponse,
+  type GuessResponse,
   type InitResponse,
   type LeaderboardResponse,
-  type PickResponse,
   type ShareResponse,
-  type SuggestResponse,
+  type TryResult,
 } from '../../shared/api';
-import { distance, sanitize, scoreFromDistance, meanOf } from '../../shared/color';
-import { WORDS_PER_DAY, puzzleNumber } from '../../shared/game';
-import { getCrowdStats, getCrowdSum, recordPick } from '../core/crowd';
+import { isFinished, isSolved, placeFeedback, sanitizeGuess, scoreDay, shareGrid, yearFeedback } from '../../shared/geo';
+import { MAX_TRIES, puzzleNumber, todayKey } from '../../shared/game';
+import { getCrowdStats, getCrowdTotals, getPlayersToday, recordFinish, recordFirstGuess } from '../core/crowd';
 import { getDayForPost } from '../core/post';
-import { getPlayerResults, getPlayerStats, savePlayerResult, completeDay } from '../core/player';
+import { EMPTY_STATS, completeDay, getPlayerStats, getPlayerTries, savePlayerTries } from '../core/player';
 import { getRank, getTop, submitScore } from '../core/leaderboard';
-import { getWordsForDay } from '../core/words';
+import { getPuzzleForDay, peekPuzzle, toAnswer, toPrompt, type Puzzle } from '../core/puzzles';
 import { shareResult } from '../core/comments';
 import { keys } from '../core/keys';
 
@@ -34,16 +35,39 @@ const fail = (c: Context, message: string, status: 400 | 401 | 404 | 500 = 400) 
 /** Strip "/api" – Hono routes here are mounted under /api in index.ts. */
 const path = (full: string) => full.replace(/^\/api/, '');
 
+/** Everything the end screen needs. Only call once the player's day is over. */
+const buildSummary = async (day: DayKey, puzzle: Puzzle, tries: TryResult[], userId: string): Promise<DaySummary> => {
+  const username = (await reddit.getCurrentUsername()) ?? userId;
+  const [stats, rank, total] = await Promise.all([
+    getPlayerStats(userId),
+    getRank(day, username),
+    redis.zCard(keys.leaderboard(day)),
+  ]);
+  const percentile = rank && total > 1 ? Math.round((100 * (total - rank.rank)) / (total - 1)) : null;
+  return {
+    answer: toAnswer(puzzle),
+    score: scoreDay(tries),
+    solved: isSolved(tries),
+    stats,
+    rank: rank?.rank ?? null,
+    crowd: await getCrowdStats(day, percentile),
+    grid: shareGrid(tries),
+  };
+};
+
 api.get(path(ROUTES.init), async (c) => {
   const { postId, userId } = context;
   if (!postId) return fail(c, 'postId missing from context');
 
   const day = await getDayForPost(postId);
-  const [words, username] = await Promise.all([getWordsForDay(day), reddit.getCurrentUsername()]);
-  const results = userId ? await getPlayerResults(day, userId) : [];
-  const stats = userId
-    ? await getPlayerStats(userId)
-    : { streak: 0, bestStreak: 0, gamesPlayed: 0, averageScore: 0 };
+  const [puzzle, username, playersToday] = await Promise.all([
+    getPuzzleForDay(day),
+    reddit.getCurrentUsername(),
+    getPlayersToday(day),
+  ]);
+  const tries = userId ? await getPlayerTries(day, userId) : [];
+  const stats = userId ? await getPlayerStats(userId) : EMPTY_STATS;
+  const summary = userId && isFinished(tries) ? await buildSummary(day, puzzle, tries, userId) : null;
 
   return c.json<InitResponse>({
     type: 'init',
@@ -51,65 +75,68 @@ api.get(path(ROUTES.init), async (c) => {
     dayKey: day,
     puzzleNumber: puzzleNumber(day),
     username: username ?? null,
-    words: words.map((word, index) => ({ index, word })),
-    results: results.length ? results : null, // partial results let a player resume mid-puzzle
+    puzzle: toPrompt(puzzle),
+    tries,
+    summary,
     stats,
-    bonus: null, // TODO(Member A): build from yesterday's crowd means (see dictionary)
+    playersToday,
   });
 });
 
-api.post(path(ROUTES.pick), async (c) => {
+api.post(path(ROUTES.guess), async (c) => {
   const { postId, userId } = context;
   if (!postId || !userId) return fail(c, 'Log in to play', 401);
 
-  const body = await c.req.json<unknown>();
-  const index = typeof body === 'object' && body !== null ? (body as { index?: unknown }).index : undefined;
-  const color = sanitize(typeof body === 'object' && body !== null ? (body as { color?: unknown }).color : null);
-  if (typeof index !== 'number' || index < 0 || index >= WORDS_PER_DAY || !color) {
-    return fail(c, 'Invalid pick');
-  }
+  const guess = sanitizeGuess(await c.req.json<unknown>());
+  if (!guess) return fail(c, 'Invalid guess');
 
   const day = await getDayForPost(postId);
-  const already = (await getPlayerResults(day, userId)).find((r) => r.index === index);
-  if (already) {
-    return c.json<PickResponse>({ type: 'pick', result: already, crowd: await getCrowdStats(day, index) });
+  const puzzle = await getPuzzleForDay(day);
+  // TODO(Member A): two taps at once could both append a try. Guard with redis.watch()/multi or a short lock.
+  const tries = await getPlayerTries(day, userId);
+
+  if (isFinished(tries)) {
+    // Already done today: answer idempotently instead of erroring.
+    return c.json<GuessResponse>({
+      type: 'guess',
+      result: tries[tries.length - 1]!,
+      tries,
+      triesLeft: 0,
+      summary: await buildSummary(day, puzzle, tries, userId),
+    });
   }
 
-  // Score against the crowd *before* adding this pick (so you can't match yourself).
-  const before = meanOf(await getCrowdSum(day, index));
-  const score = before ? scoreFromDistance(distance(color, before)) : 100; // first player sets the tone
-  const result = { index, color, score };
+  const result: TryResult = {
+    tryNumber: tries.length + 1,
+    guess,
+    year: yearFeedback(guess.year, puzzle.year),
+    place: placeFeedback(guess.location, guess.country, puzzle.location, puzzle.country),
+  };
+  const next = [...tries, result];
+  await savePlayerTries(day, userId, next);
+  if (next.length === 1) await recordFirstGuess(day, guess, userId);
 
-  await Promise.all([recordPick(day, index, color, userId), savePlayerResult(day, userId, result)]);
-  return c.json<PickResponse>({ type: 'pick', result, crowd: await getCrowdStats(day, index) });
-});
+  let summary: DaySummary | null = null;
+  if (isFinished(next)) {
+    const { total } = scoreDay(next);
+    const username = (await reddit.getCurrentUsername()) ?? userId;
+    const { firstTime } = await completeDay(day, userId, total);
+    if (firstTime) await Promise.all([submitScore(day, username, total), recordFinish(day, total)]);
+    // TODO(Member A): update flair here (core/flair.ts), in a try/catch.
+    summary = await buildSummary(day, puzzle, next, userId);
+  }
 
-api.post(path(ROUTES.finish), async (c) => {
-  const { postId, userId } = context;
-  if (!postId || !userId) return fail(c, 'Log in to play', 401);
-
-  const day = await getDayForPost(postId);
-  const results = await getPlayerResults(day, userId);
-  if (results.length < WORDS_PER_DAY) return fail(c, 'Puzzle not finished yet');
-
-  const total = results.reduce((s, r) => s + r.score, 0);
-  const username = (await reddit.getCurrentUsername()) ?? userId;
-  const [stats] = await Promise.all([completeDay(day, userId, Math.round(total / WORDS_PER_DAY)), submitScore(day, username, total)]);
-  const crowdMeans = await Promise.all(results.map(async (r) => meanOf(await getCrowdSum(day, r.index))));
-  const rank = await getRank(day, username);
-  // TODO(Member A): update flair here (core/flair.ts) and mark dictionary day.
-
-  return c.json<FinishResponse>({ type: 'finish', totalScore: total, results, crowdMeans, stats, rank: rank?.rank ?? null });
+  return c.json<GuessResponse>({ type: 'guess', result, tries: next, triesLeft: MAX_TRIES - next.length, summary });
 });
 
 api.post(path(ROUTES.share), async (c) => {
   const { postId, userId } = context;
   if (!postId || !userId) return fail(c, 'Log in to share', 401);
   const day = await getDayForPost(postId);
-  const results = await getPlayerResults(day, userId);
+  const tries = await getPlayerTries(day, userId);
+  if (!isFinished(tries)) return fail(c, 'Finish the puzzle first');
   const username = (await reddit.getCurrentUsername()) ?? 'someone';
-  const total = results.reduce((s, r) => s + r.score, 0);
-  const commentUrl = await shareResult(day, username, results, total);
+  const commentUrl = await shareResult(day, username, tries.length, isSolved(tries), scoreDay(tries).total, shareGrid(tries));
   return c.json<ShareResponse>({ type: 'share', commentUrl });
 });
 
@@ -122,22 +149,26 @@ api.get(path(ROUTES.leaderboard), async (c) => {
   return c.json<LeaderboardResponse>({ type: 'leaderboard', dayKey: day, entries, me });
 });
 
-api.post(path(ROUTES.bonus), async (c) => {
-  // TODO(Member A): validate guess against the real word for body.dayKey.
-  return c.json<BonusResponse>({ type: 'bonus', correct: false, answer: '' });
-});
+/** Past days only (never today's answer). Newest first. */
+api.get(path(ROUTES.archive), async (c) => {
+  const today = todayKey();
+  const days = (await redis.zRange(keys.archiveDays(), 0, 59, { by: 'rank', reverse: true }))
+    .map((d) => d.member)
+    .filter((d) => d < today);
 
-api.get(path(ROUTES.dictionary), async (c) => {
-  // TODO(Member A): read keys.dictionaryDays(), then each day's words + crowd means.
-  void keys;
-  return c.json<DictionaryResponse>({ type: 'dictionary', entries: [] });
-});
-
-api.post(path(ROUTES.suggest), async (c) => {
-  const { word } = await c.req.json<{ word?: unknown }>();
-  const clean = typeof word === 'string' ? word.trim().slice(0, 40) : '';
-  if (clean.length < 2) return c.json<SuggestResponse>({ type: 'suggest', accepted: false, message: 'Too short' });
-  // TODO(Member A): profanity filter + per-user rate limit.
-  await redis.zIncrBy(keys.suggestions(), clean.toLowerCase(), 1);
-  return c.json<SuggestResponse>({ type: 'suggest', accepted: true, message: 'Thanks! The community will vote on it.' });
+  const entries = await Promise.all(
+    days.map(async (day): Promise<ArchiveEntry | null> => {
+      const [puzzle, totals] = await Promise.all([peekPuzzle(day), getCrowdTotals(day)]);
+      if (!puzzle) return null;
+      return {
+        dayKey: day,
+        puzzleNumber: puzzleNumber(day),
+        image: puzzle.image,
+        answer: toAnswer(puzzle),
+        players: totals.players,
+        averageScore: totals.averageScore,
+      };
+    })
+  );
+  return c.json<ArchiveResponse>({ type: 'archive', entries: entries.filter((e): e is ArchiveEntry => e !== null) });
 });

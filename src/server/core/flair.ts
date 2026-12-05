@@ -1,14 +1,15 @@
 /**
- * User flair – shows a player's "hivemind level" next to their name.
+ * User flair – shows a player's explorer level next to their name.
  *
  * TODO(Member A):
- *  - pick levels, e.g. avg score 0-39 "Rebel", 40-69 "Blender", 70+ "Hivemind", plus 🔥streak
+ *  - tune the levels once real scores come in (max daily total is MAX_DAILY_SCORE)
  *  - call reddit.setUserFlair({ subredditName, username, text, backgroundColor, textColor })
- *    from api.ts after /finish (wrap in try/catch – flair must never break the game).
+ *    from api.ts when a day ends (wrap in try/catch – flair must never break the game).
  */
 import type { PlayerStats } from '../../shared/api';
 
 export const flairTextFor = (stats: PlayerStats): string => {
-  const level = stats.averageScore >= 70 ? 'Hivemind' : stats.averageScore >= 40 ? 'Blender' : 'Rebel';
+  const level =
+    stats.averageScore >= 180 ? 'Time Traveller' : stats.averageScore >= 120 ? 'Explorer' : 'Tourist';
   return stats.streak > 1 ? `${level} · 🔥${stats.streak}` : level;
 };

@@ -8,17 +8,12 @@
  */
 import {
   ROUTES,
-  type BonusRequest,
-  type BonusResponse,
-  type DictionaryResponse,
-  type FinishResponse,
+  type ArchiveResponse,
+  type GuessRequest,
+  type GuessResponse,
   type InitResponse,
   type LeaderboardResponse,
-  type PickRequest,
-  type PickResponse,
   type ShareResponse,
-  type SuggestRequest,
-  type SuggestResponse,
 } from '../../shared/api';
 // The mock is loaded lazily, so it never ends up in the Reddit build.
 const mock = async () => (await import('./mock')).mockServer;
@@ -45,11 +40,8 @@ const post = async <T>(url: string, body: unknown = {}): Promise<T> => {
 
 export const api = {
   init: () => get<InitResponse>(ROUTES.init),
-  pick: (body: PickRequest) => post<PickResponse>(ROUTES.pick, body),
-  finish: () => post<FinishResponse>(ROUTES.finish),
+  guess: (body: GuessRequest) => post<GuessResponse>(ROUTES.guess, body),
   share: () => post<ShareResponse>(ROUTES.share),
   leaderboard: () => get<LeaderboardResponse>(ROUTES.leaderboard),
-  bonus: (body: BonusRequest) => post<BonusResponse>(ROUTES.bonus, body),
-  dictionary: () => get<DictionaryResponse>(ROUTES.dictionary),
-  suggest: (body: SuggestRequest) => post<SuggestResponse>(ROUTES.suggest, body),
+  archive: () => get<ArchiveResponse>(ROUTES.archive),
 };

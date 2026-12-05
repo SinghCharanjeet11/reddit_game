@@ -1,68 +1,66 @@
-/** Crowd aggregation: running mean colour, hue histogram and a random sample. */
+/** Crowd aggregation: first-try pins, first-try years, and how everyone scored. */
 import { redis } from '@devvit/web/server';
-import type { CrowdStats, DayKey } from '../../shared/api';
-import {
-  HUE_BUCKETS,
-  type LabSum,
-  type Oklch,
-  hueBucket,
-  meanOf,
-  sanitize,
-  toOklab,
-} from '../../shared/color';
-import { CROWD_SAMPLE_SIZE } from '../../shared/game';
+import type { CrowdStats, DayKey, Guess, LatLng } from '../../shared/api';
+import { CROWD_SAMPLE_SIZE, YEAR_BUCKET, YEAR_MAX, YEAR_MIN } from '../../shared/game';
 import { keys } from './keys';
 
-/** Redis hIncrBy is integer-only, so OKLab floats are stored × SCALE. */
-const SCALE = 100_000;
+const BUCKETS = Math.floor((YEAR_MAX - YEAR_MIN) / YEAR_BUCKET) + 1;
+const bucketOf = (year: number) => Math.min(BUCKETS - 1, Math.max(0, Math.floor((year - YEAR_MIN) / YEAR_BUCKET)));
 
-export const recordPick = async (day: DayKey, index: number, color: Oklch, userId: string) => {
-  const lab = toOklab(color);
-  const sumKey = keys.crowdSum(day, index);
+/** Call on a player's FIRST try only: that's the crowd's "first instinct". */
+export const recordFirstGuess = async (day: DayKey, guess: Guess, userId: string) => {
   await Promise.all([
-    redis.hIncrBy(sumKey, 'L', Math.round(lab.L * SCALE)),
-    redis.hIncrBy(sumKey, 'a', Math.round(lab.a * SCALE)),
-    redis.hIncrBy(sumKey, 'b', Math.round(lab.b * SCALE)),
-    redis.hIncrBy(sumKey, 'n', 1),
-    redis.hIncrBy(keys.crowdHue(day, index), String(hueBucket(color.h)), 1),
+    redis.hIncrBy(keys.crowdTotals(day), 'players', 1),
+    redis.hIncrBy(keys.crowdYears(day), String(bucketOf(guess.year)), 1),
     // random score ⇒ zRange(0, N) is a random sample
-    redis.zAdd(keys.crowdSample(day, index), {
-      member: `${userId}|${JSON.stringify(color)}`,
+    redis.zAdd(keys.crowdPins(day), {
+      member: `${userId}|${guess.location.lat.toFixed(3)},${guess.location.lng.toFixed(3)}`,
       score: Math.random(),
     }),
   ]);
 };
 
-export const getCrowdSum = async (day: DayKey, index: number): Promise<LabSum> => {
-  const raw = await redis.hGetAll(keys.crowdSum(day, index));
-  const num = (v: string | undefined) => (v ? Number(v) : 0);
+/** Call once when a player's day ends. */
+export const recordFinish = async (day: DayKey, total: number) => {
+  await Promise.all([
+    redis.hIncrBy(keys.crowdTotals(day), 'finished', 1),
+    redis.hIncrBy(keys.crowdTotals(day), 'totalScore', total),
+  ]);
+};
+
+export const getPlayersToday = async (day: DayKey): Promise<number> =>
+  Number((await redis.hGet(keys.crowdTotals(day), 'players')) ?? 0);
+
+export const getCrowdTotals = async (day: DayKey) => {
+  const raw = await redis.hGetAll(keys.crowdTotals(day));
+  const finished = Number(raw.finished ?? 0);
   return {
-    L: num(raw.L) / SCALE,
-    a: num(raw.a) / SCALE,
-    b: num(raw.b) / SCALE,
-    n: num(raw.n),
+    players: Number(raw.players ?? 0),
+    finished,
+    averageScore: finished ? Math.round(Number(raw.totalScore ?? 0) / finished) : 0,
   };
 };
 
-export const getCrowdStats = async (day: DayKey, index: number): Promise<CrowdStats> => {
-  const [sum, hueRaw, sampleRaw] = await Promise.all([
-    getCrowdSum(day, index),
-    redis.hGetAll(keys.crowdHue(day, index)),
-    redis.zRange(keys.crowdSample(day, index), 0, CROWD_SAMPLE_SIZE - 1, { by: 'rank' }),
+/**
+ * @param percentile share of finished players this player beat, computed by the caller
+ *                   from the leaderboard (null when the player hasn't finished).
+ */
+export const getCrowdStats = async (day: DayKey, percentile: number | null): Promise<CrowdStats> => {
+  const [totals, yearsRaw, pinsRaw] = await Promise.all([
+    getCrowdTotals(day),
+    redis.hGetAll(keys.crowdYears(day)),
+    redis.zRange(keys.crowdPins(day), 0, CROWD_SAMPLE_SIZE - 1, { by: 'rank' }),
   ]);
 
-  const hueHistogram = Array.from({ length: HUE_BUCKETS }, (_, i) => Number(hueRaw[String(i)] ?? 0));
+  const yearHistogram = Array.from({ length: BUCKETS }, (_, i) => Number(yearsRaw[String(i)] ?? 0));
+  const pins = pinsRaw
+    .map(({ member }) => parsePin(member.slice(member.indexOf('|') + 1)))
+    .filter((p): p is LatLng => p !== null);
 
-  const sample = sampleRaw
-    .map(({ member }) => {
-      const json = member.slice(member.indexOf('|') + 1);
-      try {
-        return sanitize(JSON.parse(json));
-      } catch {
-        return null;
-      }
-    })
-    .filter((c): c is Oklch => c !== null);
+  return { players: totals.players, pins, yearHistogram, averageScore: totals.averageScore, percentile };
+};
 
-  return { count: sum.n, mean: meanOf(sum), hueHistogram, sample };
+const parsePin = (raw: string): LatLng | null => {
+  const [lat, lng] = raw.split(',').map(Number);
+  return Number.isFinite(lat) && Number.isFinite(lng) ? { lat: lat!, lng: lng! } : null;
 };

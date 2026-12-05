@@ -1,38 +1,50 @@
 /**
  * In-memory fake server for local UI work (npm run dev:client).
  * Mirrors src/server/routes/api.ts closely enough to build every screen
- * without logging into Reddit. Fake crowds are generated per word so the
- * reveal animation has something pretty to show.
+ * without logging into Reddit. Uses the real feedback/scoring maths from
+ * src/shared/geo.ts, so what you see here is what players will get.
  *
  * Only ever loaded when VITE_MOCK=true. Never shipped as real data.
+ * When the server changes a response shape, update this file to match.
  */
 import type {
-  BonusResponse,
+  ArchiveResponse,
   CrowdStats,
-  DictionaryResponse,
-  FinishResponse,
+  DaySummary,
+  GuessResponse,
   InitResponse,
+  LatLng,
   LeaderboardResponse,
-  PickResponse,
-  PlayerResult,
+  PuzzleAnswer,
   ShareResponse,
-  SuggestResponse,
+  TryResult,
 } from '../../shared/api';
-import {
-  HUE_BUCKETS,
-  type Oklch,
-  addToSum,
-  distance,
-  emptySum,
-  hueBucket,
-  meanOf,
-  sanitize,
-  scoreFromDistance,
-} from '../../shared/color';
-import { WORDS_PER_DAY, puzzleNumber, todayKey } from '../../shared/game';
+import { isFinished, isSolved, placeFeedback, sanitizeGuess, scoreDay, shareGrid, yearFeedback } from '../../shared/geo';
+import { MAX_TRIES, YEAR_BUCKET, YEAR_MAX, YEAR_MIN, puzzleNumber, todayKey } from '../../shared/game';
 
-const WORDS = ['Monday', 'Nostalgia', 'Lo-fi', "Grandma's couch", 'Victory'];
 const LATENCY_MS = 250;
+
+/** A drawn stand-in for a real photo, so nobody needs the photo files to work on the UI. */
+const SAMPLE_PHOTO = `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520">
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfc8b8"/><stop offset="1" stop-color="#ece6d6"/></linearGradient></defs>
+<rect width="800" height="520" fill="url(#s)"/>
+<path d="M0 360 Q200 330 400 350 T800 345 V520 H0Z" fill="#b9ad92"/>
+<path d="M0 400 Q260 380 520 405 T800 398 V520 H0Z" fill="#a39678"/>
+<g fill="#4a4436"><rect x="250" y="250" width="300" height="8" rx="3"/><rect x="250" y="275" width="300" height="8" rx="3"/>
+<rect x="380" y="255" width="40" height="24"/><rect x="540" y="240" width="40" height="50" rx="4"/><rect x="235" y="255" width="12" height="24"/></g>
+<g stroke="#4a4436" stroke-width="3"><line x1="300" y1="258" x2="300" y2="275"/><line x1="500" y1="258" x2="500" y2="275"/></g>
+<g fill="#3c372c"><circle cx="180" cy="372" r="9"/><rect x="174" y="380" width="12" height="34"/></g>
+<text x="24" y="500" font-family="sans-serif" font-size="20" fill="#5a5243">SAMPLE PHOTO · mock data</text></svg>`)}`;
+
+const ANSWER: PuzzleAnswer = {
+  year: 1903,
+  location: { lat: 36.014, lng: -75.668 },
+  place: 'Kill Devil Hills, near Kitty Hawk, North Carolina',
+  country: 'US',
+  title: 'The first powered, controlled aeroplane flight',
+  credit: 'John T. Daniels · Library of Congress · public domain',
+  sourceUrl: 'https://www.loc.gov/search/?q=wright+first+flight+1903',
+};
 
 /** Deterministic pseudo-random so the fake crowd looks the same every reload. */
 const rng = (seed: number) => () => {
@@ -40,28 +52,30 @@ const rng = (seed: number) => () => {
   return seed / 4294967296;
 };
 
-const fakeCrowd = (index: number): Oklch[] => {
-  const rand = rng(index * 7919 + 17);
-  const centerHue = rand() * 360;
-  return Array.from({ length: 40 + Math.floor(rand() * 80) }, () => ({
-    l: 0.45 + rand() * 0.35,
-    c: 0.08 + rand() * 0.15,
-    h: (centerHue + (rand() - 0.5) * 120 + 360) % 360,
-  }));
-};
+const rand = rng(42);
+const fakePins: LatLng[] = Array.from({ length: 120 }, (_, i) => {
+  // most people guess Europe or the US east coast, a few anywhere
+  const centre = i % 3 === 0 ? { lat: 48, lng: 5 } : i % 5 === 0 ? { lat: 0, lng: 0 } : { lat: 38, lng: -80 };
+  const spread = i % 5 === 0 ? 70 : 12;
+  return { lat: centre.lat + (rand() - 0.5) * spread, lng: centre.lng + (rand() - 0.5) * spread * 2 };
+});
+const fakeYears = Array.from({ length: Math.floor((YEAR_MAX - YEAR_MIN) / YEAR_BUCKET) + 1 }, (_, i) =>
+  Math.round(40 * Math.exp(-(((i - 6) / 2.5) ** 2)) + rand() * 4)
+);
 
-const crowds: Oklch[][] = WORDS.map((_, i) => fakeCrowd(i));
-const results: PlayerResult[] = [];
+let tries: TryResult[] = [];
 
-const statsFor = (picks: Oklch[]): CrowdStats => {
-  const hueHistogram = Array.from({ length: HUE_BUCKETS }, () => 0);
-  let sum = emptySum();
-  for (const p of picks) {
-    sum = addToSum(sum, p);
-    hueHistogram[hueBucket(p.h)]! += 1;
-  }
-  return { count: picks.length, mean: meanOf(sum), hueHistogram, sample: picks.slice(0, 60) };
-};
+const crowd = (): CrowdStats => ({ players: 1284, pins: fakePins, yearHistogram: fakeYears, averageScore: 117, percentile: 72 });
+
+const summary = (): DaySummary => ({
+  answer: ANSWER,
+  score: scoreDay(tries),
+  solved: isSolved(tries),
+  stats: { streak: 4, bestStreak: 7, gamesPlayed: 13, averageScore: 131 },
+  rank: 42,
+  crowd: crowd(),
+  grid: shareGrid(tries),
+});
 
 const routes: Record<string, (body: unknown) => unknown> = {
   'GET /api/init': (): InitResponse => ({
@@ -70,61 +84,57 @@ const routes: Record<string, (body: unknown) => unknown> = {
     dayKey: todayKey(),
     puzzleNumber: puzzleNumber(todayKey()),
     username: 'mock_player',
-    words: WORDS.map((word, index) => ({ index, word })),
-    results: results.length ? [...results] : null,
-    stats: { streak: 3, bestStreak: 7, gamesPlayed: 12, averageScore: 64 },
-    bonus: { dayKey: 'yesterday', color: { l: 0.6, c: 0.14, h: 40 }, options: ['Autumn', 'Rust', 'Tuesday', 'Pumpkin'] },
+    puzzle: { image: SAMPLE_PHOTO, focus: { x: 0.5, y: 0.52 }, teaser: null },
+    tries: [...tries],
+    summary: isFinished(tries) ? summary() : null,
+    stats: { streak: 3, bestStreak: 7, gamesPlayed: 12, averageScore: 128 },
+    playersToday: 1284,
   }),
 
-  'POST /api/pick': (body): PickResponse => {
-    const { index, color } = body as { index: number; color: unknown };
-    const c = sanitize(color) ?? { l: 0.5, c: 0, h: 0 };
-    const crowd = crowds[index] ?? [];
-    const before = statsFor(crowd).mean;
-    const result = { index, color: c, score: before ? scoreFromDistance(distance(c, before)) : 100 };
-    crowd.push(c);
-    results.push(result);
-    return { type: 'pick', result, crowd: statsFor(crowd) };
+  'POST /api/guess': (body): GuessResponse => {
+    const guess = sanitizeGuess(body);
+    if (!guess) throw new Error('mock: invalid guess');
+    if (!isFinished(tries)) {
+      tries.push({
+        tryNumber: tries.length + 1,
+        guess,
+        year: yearFeedback(guess.year, ANSWER.year),
+        place: placeFeedback(guess.location, guess.country, ANSWER.location, ANSWER.country),
+      });
+    }
+    return {
+      type: 'guess',
+      result: tries[tries.length - 1]!,
+      tries: [...tries],
+      triesLeft: MAX_TRIES - tries.length,
+      summary: isFinished(tries) ? summary() : null,
+    };
   },
-
-  'POST /api/finish': (): FinishResponse => ({
-    type: 'finish',
-    totalScore: results.reduce((s, r) => s + r.score, 0),
-    results: [...results],
-    crowdMeans: crowds.map((c) => statsFor(c).mean),
-    stats: { streak: 4, bestStreak: 7, gamesPlayed: 13, averageScore: 66 },
-    rank: 42,
-  }),
 
   'POST /api/share': (): ShareResponse => ({ type: 'share', commentUrl: null }),
 
   'GET /api/leaderboard': (): LeaderboardResponse => ({
     type: 'leaderboard',
     dayKey: todayKey(),
-    entries: ['hue_master', 'greyday', 'chromakey', 'paletteprince', 'mock_player'].map((u, i) => ({
+    entries: ['timewarp', 'old_maps', 'sepia_steve', 'pinpoint', 'mock_player'].map((u, i) => ({
       rank: i + 1,
       username: u,
-      score: 480 - i * 35,
+      score: 238 - i * 19,
     })),
-    me: { rank: 5, username: 'mock_player', score: 340 },
+    me: { rank: 5, username: 'mock_player', score: 162 },
   }),
 
-  'POST /api/bonus': (body): BonusResponse => {
-    const { guess } = body as { guess: string };
-    return { type: 'bonus', correct: guess === 'Rust', answer: 'Rust' };
-  },
-
-  'GET /api/dictionary': (): DictionaryResponse => ({
-    type: 'dictionary',
-    entries: ['Jealousy', 'Hope', 'Jazz', 'Library', 'Thunder', 'Cinnamon'].map((word, i) => ({
-      word,
-      dayKey: `2026-12-0${(i % 4) + 1}`,
-      color: { l: 0.55 + (i % 3) * 0.1, c: 0.13, h: (i * 61) % 360 },
-      count: 100 + i * 23,
+  'GET /api/archive': (): ArchiveResponse => ({
+    type: 'archive',
+    entries: [1, 2, 3].map((n) => ({
+      dayKey: `2026-12-0${n}`,
+      puzzleNumber: n,
+      image: SAMPLE_PHOTO,
+      answer: ANSWER,
+      players: 900 + n * 37,
+      averageScore: 110 + n * 6,
     })),
   }),
-
-  'POST /api/suggest': (): SuggestResponse => ({ type: 'suggest', accepted: true, message: 'Thanks! (mock)' }),
 };
 
 export const mockServer = {
@@ -132,9 +142,12 @@ export const mockServer = {
     await new Promise((r) => setTimeout(r, LATENCY_MS));
     const handler = routes[`${method} ${url}`];
     if (!handler) throw new Error(`mock: no route for ${method} ${url}`);
-    if (method === 'POST' && url === '/api/finish' && results.length < WORDS_PER_DAY) {
-      throw new Error('mock: puzzle not finished');
-    }
     return handler(body) as T;
   },
+  /** Dev helper: start the day again (call from the browser console via window.__resetMock). */
+  reset() {
+    tries = [];
+  },
 };
+
+if (typeof window !== 'undefined') (window as unknown as { __resetMock: () => void }).__resetMock = () => mockServer.reset();

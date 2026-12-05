@@ -4,7 +4,7 @@ import type { DayKey } from '../../shared/api';
 import { GAME_NAME, puzzleNumber, todayKey } from '../../shared/game';
 import { createPinnedComment } from './comments';
 import { keys } from './keys';
-import { getWordsForDay } from './words';
+import { getPuzzleForDay } from './puzzles';
 
 /**
  * Creates the post for `day` unless it already exists (safe to call twice –
@@ -14,15 +14,16 @@ export const createDailyPost = async (day: DayKey = todayKey()) => {
   const existing = await redis.get(keys.dayPost(day));
   if (existing) return { id: existing, created: false };
 
-  await getWordsForDay(day); // freeze the words now
+  await getPuzzleForDay(day); // freeze the photo now
 
   const post = await reddit.submitCustomPost({
-    title: `${GAME_NAME} #${puzzleNumber(day)} — what colour is today?`,
+    title: `${GAME_NAME} #${puzzleNumber(day)}: when and where was this photo taken?`,
   });
 
   await Promise.all([
     redis.set(keys.dayPost(day), post.id),
     redis.set(keys.postDay(post.id), day),
+    redis.zAdd(keys.archiveDays(), { member: day, score: Date.parse(`${day}T00:00:00Z`) }),
   ]);
   await createPinnedComment(post.id, day);
   return { id: post.id, created: true };

@@ -1,51 +1,102 @@
 /**
- * Unit tests for the shared pure logic (scoring + dates).
+ * Unit tests for the shared pure logic (feedback, scoring, dates).
  * Run: npm run test:unit
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import type { TryResult } from '../src/shared/api.ts';
 import {
-  addToSum,
-  distance,
-  emptySum,
-  hueBucket,
-  meanOf,
-  sanitize,
-  scoreFromDistance,
-} from '../src/shared/color.ts';
-import { addDays, puzzleNumber, LAUNCH_DAY } from '../src/shared/game.ts';
+  bearingDeg,
+  compassFrom,
+  distanceKm,
+  isFinished,
+  isSolved,
+  placeFeedback,
+  placeScore,
+  sanitizeGuess,
+  scoreDay,
+  shareGrid,
+  yearFeedback,
+  yearScore,
+} from '../src/shared/geo.ts';
+import { addDays, puzzleNumber, LAUNCH_DAY, MAX_DAILY_SCORE, MAX_TRIES, YEAR_MIN } from '../src/shared/game.ts';
 
-test('identical colours score 100, very different colours score 0', () => {
-  const red = { l: 0.6, c: 0.2, h: 30 };
-  const teal = { l: 0.6, c: 0.2, h: 200 };
-  assert.equal(scoreFromDistance(distance(red, red)), 100);
-  assert.equal(scoreFromDistance(distance(red, teal)), 0);
+const PARIS = { lat: 48.8566, lng: 2.3522 };
+const LONDON = { lat: 51.5074, lng: -0.1278 };
+const NYC = { lat: 40.7128, lng: -74.006 };
+
+test('distance: Paris–London is about 344 km, a place to itself is 0', () => {
+  assert.ok(Math.abs(distanceKm(PARIS, LONDON) - 344) < 5);
+  assert.equal(distanceKm(PARIS, PARIS), 0);
 });
 
-test('closer picks always score at least as high', () => {
-  const target = { l: 0.6, c: 0.15, h: 120 };
-  const near = { l: 0.62, c: 0.15, h: 125 };
-  const far = { l: 0.4, c: 0.1, h: 160 };
-  assert.ok(scoreFromDistance(distance(target, near)) > scoreFromDistance(distance(target, far)));
+test('bearing: London is north-west of Paris, Paris is east of New York', () => {
+  assert.equal(compassFrom(bearingDeg(PARIS, LONDON)), 'NW');
+  assert.equal(compassFrom(bearingDeg(NYC, PARIS)), 'NE'); // great-circle heads north-east first
+  assert.equal(compassFrom(0), 'N');
+  assert.equal(compassFrom(359), 'N');
 });
 
-test('mean of identical picks is that pick', () => {
-  const c = { l: 0.5, c: 0.1, h: 90 };
-  const mean = meanOf(addToSum(addToSum(emptySum(), c), c));
-  assert.ok(mean);
-  assert.ok(distance(mean, c) < 1e-9);
-  assert.equal(meanOf(emptySum()), null);
+test('year feedback: says which way to go, and how warm', () => {
+  // the user's example: photo from 2025, guess 2020 → the photo is younger
+  assert.deepEqual(yearFeedback(2020, 2025), { direction: 'younger', diff: 5, heat: 'warm' });
+  assert.deepEqual(yearFeedback(1990, 1961), { direction: 'older', diff: 29, heat: 'cold' });
+  assert.equal(yearFeedback(1961, 1961).direction, 'exact');
+  assert.equal(yearFeedback(1963, 1961).heat, 'hot');
 });
 
-test('sanitize rejects junk and clamps ranges', () => {
-  assert.equal(sanitize(null), null);
-  assert.equal(sanitize({ l: 'x', c: 0, h: 0 }), null);
-  assert.deepEqual(sanitize({ l: 2, c: -1, h: 370 }), { l: 1, c: 0, h: 10 });
+test('place feedback: found within 25 km, compass points to the answer, country match', () => {
+  const near = placeFeedback({ lat: 48.9, lng: 2.4 }, 'FR', PARIS, 'FR');
+  assert.equal(near.found, true);
+  assert.equal(near.compass, null);
+  const far = placeFeedback(LONDON, 'GB', PARIS, 'FR');
+  assert.equal(far.found, false);
+  assert.equal(far.compass, 'SE');
+  assert.equal(far.sameCountry, false);
+  assert.equal(far.heat, 'warm');
+  assert.equal(placeFeedback(LONDON, null, PARIS, 'FR').sameCountry, false);
 });
 
-test('hue buckets wrap around', () => {
-  assert.equal(hueBucket(0), hueBucket(360));
-  assert.equal(hueBucket(-10), hueBucket(350));
+test('scores: exact = 100, far = 0, closer always scores at least as high', () => {
+  assert.equal(yearScore(0), 100);
+  assert.equal(yearScore(40), 0);
+  assert.ok(yearScore(3) > yearScore(12));
+  assert.equal(placeScore(10), 100);
+  assert.equal(placeScore(5000), 0);
+  assert.ok(placeScore(300) > placeScore(1200));
+});
+
+const tryAt = (n: number, year: number, answerYear: number, at: { lat: number; lng: number }): TryResult => ({
+  tryNumber: n,
+  guess: { year, location: at, country: null },
+  year: yearFeedback(year, answerYear),
+  place: placeFeedback(at, null, PARIS, 'FR'),
+});
+
+test('a day: solved early earns the bonus, running out of tries does not', () => {
+  const solvedIn2 = [tryAt(1, 1950, 1961, NYC), tryAt(2, 1961, 1961, PARIS)];
+  assert.equal(isSolved(solvedIn2), true);
+  assert.equal(isFinished(solvedIn2), true);
+  assert.deepEqual(scoreDay(solvedIn2), { year: 100, place: 100, bonus: 30, total: 230 });
+  assert.ok(scoreDay(solvedIn2).total <= MAX_DAILY_SCORE);
+
+  const failed = Array.from({ length: MAX_TRIES }, (_, i) => tryAt(i + 1, 1900, 1961, LONDON));
+  assert.equal(isSolved(failed), false);
+  assert.equal(isFinished(failed), true);
+  assert.equal(scoreDay(failed).bonus, 0);
+  assert.equal(shareGrid(failed.slice(0, 2)), '📅 🟥🟥\n📍 🟨🟨');
+});
+
+test('sanitizeGuess rejects junk and clamps ranges', () => {
+  assert.equal(sanitizeGuess(null), null);
+  assert.equal(sanitizeGuess({ year: 'x', location: PARIS }), null);
+  assert.equal(sanitizeGuess({ year: 1950, location: { lat: 'a', lng: 0 } }), null);
+  assert.deepEqual(sanitizeGuess({ year: 1200.4, location: { lat: 95, lng: 190 }, country: 'fr' }), {
+    year: YEAR_MIN,
+    location: { lat: 90, lng: -170 },
+    country: 'FR',
+  });
+  assert.equal(sanitizeGuess({ year: 1950, location: PARIS, country: '<script>' })?.country, null);
 });
 
 test('day helpers', () => {

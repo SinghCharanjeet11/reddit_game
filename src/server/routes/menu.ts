@@ -20,16 +20,26 @@ menu.post('/post-create', async (c) => {
   }
 });
 
-/** Opens the "queue words" form for moderators. */
-menu.post('/queue-words', async (c) => {
+/** Opens the "queue a photo" form for moderators. */
+menu.post('/queue-photo', async (c) => {
   return c.json<UiResponse>(
     {
       showForm: {
-        name: 'queueWordsForm',
+        name: 'queuePhotoForm',
         form: {
-          title: 'Queue upcoming words',
-          description: 'Comma-separated. Every 5 words become one future day.',
-          fields: [{ name: 'words', label: 'Words', type: 'paragraph' }],
+          title: 'Queue a photo puzzle',
+          description: 'Public-domain or openly licensed photos only. Check the year and place against the archive record.',
+          fields: [
+            { name: 'image', label: 'Image path or URL', type: 'string', required: true },
+            { name: 'year', label: 'Year taken', type: 'string', required: true },
+            { name: 'lat', label: 'Latitude (e.g. 48.8584)', type: 'string', required: true },
+            { name: 'lng', label: 'Longitude (e.g. 2.2945)', type: 'string', required: true },
+            { name: 'place', label: 'Place name', type: 'string', required: true },
+            { name: 'country', label: 'Country code (2 letters, e.g. FR)', type: 'string', required: true },
+            { name: 'title', label: 'What the photo shows', type: 'string' },
+            { name: 'credit', label: 'Credit and licence', type: 'string', required: true },
+            { name: 'sourceUrl', label: 'Archive link', type: 'string' },
+          ],
         },
       },
     },

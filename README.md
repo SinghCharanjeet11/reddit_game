@@ -1,10 +1,15 @@
-# Hue Knew? 🎨
+# Then & There 📸
 
-A daily crowd-colour game for Reddit, built on [Devvit Web](https://developers.reddit.com/docs).
+A daily photo game for Reddit, built on [Devvit Web](https://developers.reddit.com/docs).
 
-Every day you get **5 words**. For each word you pick the colour it *feels* like,
-then see where everyone else landed. You score by thinking like the crowd.
-Over time the subreddit builds a **Community Colour Dictionary**.
+Every day there's **one photo**. Guess **the year** it was taken and **drop a pin** where it was taken.
+You get **5 tries**. After each one we tell you:
+
+- **Year:** older ↑ or younger ↓, and how close (🟥 25+ years · 🟧 10–25 · 🟨 within 10 · 🟩 within 2 · ✅ exact)
+- **Place:** how many km away and which way (↗️), and whether you picked the right country
+
+The twist: you start with a **tight crop** of the photo, and it **zooms out** after every wrong try.
+At the end you see where the whole subreddit guessed, and share a spoiler-free grid in the comments.
 
 ---
 
@@ -31,8 +36,8 @@ Node **24+** is required (see `.nvmrc`).
 src/
 ├── shared/            🤝 SHARED – the contract between client and server
 │   ├── api.ts            request/response types + ROUTES (change together only)
-│   ├── color.ts          OKLCH/OKLab maths, scoring
-│   └── game.ts           constants (WORDS_PER_DAY, LAUNCH_DAY…), date helpers
+│   ├── geo.ts            distance, direction, year/place feedback, scoring, share grid
+│   └── game.ts           constants (MAX_TRIES, REVEAL_ZOOM, YEAR_MIN…), date helpers
 │
 ├── server/            🅰️ MEMBER A – runs on Reddit's servers (Hono + Redis)
 │   ├── index.ts          mounts all routes
@@ -42,16 +47,16 @@ src/
 │   │   ├── menu.ts       moderator menu actions
 │   │   ├── forms.ts      moderator forms
 │   │   └── triggers.ts   on-install
-│   ├── core/             game logic: crowd, player, leaderboard, words, post, comments, flair, keys
-│   └── data/wordbank.ts  built-in daily word sets
+│   ├── core/             game logic: puzzles, crowd, player, leaderboard, post, comments, flair, keys
+│   └── data/photos.ts    built-in daily photo puzzles (images live in public/photos/)
 │
 └── client/            🅱️ MEMBER B – runs in the post's webview (React + Tailwind)
     ├── splash.html/tsx   inline feed view (keep tiny & fast)
     ├── game.html/tsx     expanded game view entry
     ├── App.tsx           screen router
     ├── hooks/useGame.ts  game state machine
-    ├── screens/          Onboarding, Play, Reveal, Results, Dictionary
-    ├── components/       ColorPicker, CrowdCloud (placeholders to replace)
+    ├── screens/          Onboarding, Play, Results, Archive
+    ├── components/       PhotoReveal, YearPicker, MapPicker, TryList (placeholders to replace)
     ├── api/client.ts     typed API calls (real or mock)
     ├── api/mock.ts       in-memory fake server for `dev:client`
     ├── platform/         Devvit SDK stub used only in mock mode
@@ -79,11 +84,19 @@ vite.mock.config.ts    local mock build                                         
 ## How a day works
 
 ```
-00:00 UTC  scheduler → createDailyPost() → freezes 5 words, creates post + pinned comment
-player     GET  /api/init     → words, previous answers, streak
-           POST /api/pick     → scored vs the crowd *before* your pick, returns crowd stats
-           POST /api/finish   → total, streak, leaderboard rank
-           POST /api/share    → reply under the pinned comment
+00:00 UTC  scheduler → createDailyPost() → freezes today's photo, creates post + pinned comment
+player     GET  /api/init     → photo (no answer!), tries so far, streak, players today
+           POST /api/guess    → { year, location, country } → feedback; when the day ends
+                                (found both, or 5 tries used) it also returns the answer,
+                                score, crowd map and share grid
+           POST /api/share    → reply under the pinned comment with the emoji grid
+           GET  /api/archive  → past days' photos and answers (never today's)
 ```
 
-Redis keys are all defined in `src/server/core/keys.ts`.
+The server never sends today's answer before the player is done. Redis keys are all defined in `src/server/core/keys.ts`.
+
+## Photos
+
+Only **public-domain or openly licensed** photos (Library of Congress, Wikimedia Commons,
+national archives, Flickr Commons). Every photo needs its credit and an archive link that
+confirms the year and place. See the rules at the top of `src/server/data/photos.ts`.
