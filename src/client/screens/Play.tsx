@@ -126,14 +126,14 @@ export const Play = ({ init, tries, finished, busy, error, onGuess, onSeeResults
         <section className="flex flex-col gap-2">
           <div role="tablist" className="grid grid-cols-2 gap-1 rounded-full border border-line bg-card p-1 text-sm">
             <TabButton active={tab === 'when'} onClick={() => setTab('when')} done={!!yearTry}>
-              📅 When · <b className="tabular-nums">{year}</b>
+              <CalendarIcon /> When · <b className="tabular-nums">{year}</b>
             </TabButton>
             <TabButton active={tab === 'where'} onClick={() => setTab('where')} done={!!placeTry}>
-              📍 Where · {placeTry ? <b>found</b> : pin ? <b>pinned</b> : <span className="text-muted">tap map</span>}
+              <PinIcon /> Where · {placeTry ? <b>found</b> : pin ? <b>pinned</b> : <span className="opacity-70">tap map</span>}
             </TabButton>
           </div>
 
-          <div className="relative h-[164px]">
+          <div className="relative h-[176px]">
             {tab === 'when' ? (
               <div className="flex h-full flex-col justify-center">
                 <YearPicker value={year} onChange={setYear} disabled={busy} locked={!!yearTry} bounds={bounds} />
@@ -158,7 +158,7 @@ export const Play = ({ init, tries, finished, busy, error, onGuess, onSeeResults
             {busy
               ? 'Developing…'
               : !ready
-                ? 'Next: drop a pin 📍'
+                ? 'Next: drop a pin on the map'
                 : `Guess ${year}${triesLeft === 1 ? ' · last try!' : ` · ${triesLeft} tries left`}`}
           </button>
         </section>
@@ -177,9 +177,23 @@ const TabButton = ({ active, done, onClick, children }: { active: boolean; done:
     role="tab"
     aria-selected={active}
     onClick={onClick}
-    className={`truncate rounded-full px-2 py-1.5 transition ${active ? 'bg-ink text-paper shadow' : 'text-ink'} ${done ? 'ring-1 ring-exact' : ''}`}
+    className={`inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 truncate rounded-full px-2 py-1.5 transition duration-150 ${active ? 'bg-ink font-medium text-paper shadow' : 'text-muted hover:text-ink'} ${done ? 'ring-1 ring-exact' : ''}`}
   >
     {done && '✓ '}
     {children}
   </button>
+);
+
+const CalendarIcon = () => (
+  <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="5" width="18" height="16" rx="2" />
+    <path d="M16 3v4M8 3v4M3 10h18" />
+  </svg>
+);
+
+const PinIcon = () => (
+  <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" />
+    <circle cx="12" cy="9.5" r="2.5" />
+  </svg>
 );

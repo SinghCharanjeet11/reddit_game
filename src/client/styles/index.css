@@ -1,31 +1,49 @@
 @import 'tailwindcss';
 
 /*
- * Visual identity: an old photo album in a darkroom.
- * Warm paper, sepia ink, a red safelight accent. Dark mode is the darkroom itself.
- * Only system fonts: nothing is loaded from outside Reddit, and the splash stays fast.
+ * Visual identity: a darkroom gallery. Old photos look best on near-black, so the whole
+ * game is dark (it sits fine in Reddit's light feed too): warm off-white ink, a gold
+ * highlight for the things you act on, and clear heat colours for "how close".
+ * Fonts (bundled, nothing loaded from outside Reddit): Playfair Display for titles,
+ * Inter for everything you read or tap. Pairing "Classic Elegant" from ui-ux-pro-max.
  */
+@font-face {
+  font-family: 'Playfair Display Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 900;
+  src: url('../../../node_modules/@fontsource-variable/playfair-display/files/playfair-display-latin-wght-normal.woff2') format('woff2-variations');
+}
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2-variations');
+}
+
 @theme {
-  --font-display: ui-serif, 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Noto Serif', serif;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Playfair Display Variable', 'Iowan Old Style', Georgia, serif;
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
-  --color-paper: oklch(96.5% 0.018 85);
-  --color-card: oklch(99% 0.01 85);
-  --color-ink: oklch(25% 0.03 55);
-  --color-muted: oklch(50% 0.03 60);
-  --color-line: oklch(85% 0.03 75);
-  --color-accent: oklch(55% 0.19 28);
-  --color-accent-ink: oklch(99% 0.01 85);
-  --color-sea: oklch(90% 0.025 220);
-  --color-land: oklch(93% 0.035 85);
-  --color-land-line: oklch(72% 0.04 70);
+  --color-paper: #100f11;
+  --color-card: #1b1a1d;
+  --color-raised: #26252a;
+  --color-ink: #f5f0e8;
+  --color-muted: #a8a29a;
+  --color-line: #34322f;
+  --color-accent: #e8b04b;
+  --color-accent-ink: #1b1405;
+  --color-sea: #121c25;
+  --color-land: #2c2b28;
+  --color-land-line: #4f4b44;
 
-  /* heat bands, matching the share emoji 🟥 🟧 🟨 🟩 ✅ */
-  --color-cold: oklch(58% 0.19 27);
-  --color-cool: oklch(70% 0.16 55);
-  --color-warm: oklch(84% 0.15 92);
-  --color-hot: oklch(70% 0.17 145);
-  --color-exact: oklch(55% 0.15 150);
+  /* heat bands, matching the share emoji 🟥 🟧 🟨 🟩 ✅ (far → close) */
+  --color-cold: #e5484d;
+  --color-cool: #f0803c;
+  --color-warm: #f2c94c;
+  --color-hot: #8bd17c;
+  --color-exact: #2fd68a;
 
   --animate-develop: develop 1.6s ease-out both;
   --animate-land: land 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
@@ -34,18 +52,8 @@
   --animate-pop: pop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-paper: oklch(18% 0.012 40);
-    --color-card: oklch(23% 0.015 40);
-    --color-ink: oklch(92% 0.02 80);
-    --color-muted: oklch(70% 0.025 70);
-    --color-line: oklch(34% 0.02 45);
-    --color-accent: oklch(62% 0.2 28);
-    --color-sea: oklch(24% 0.025 230);
-    --color-land: oklch(33% 0.02 60);
-    --color-land-line: oklch(48% 0.025 60);
-  }
+:root {
+  color-scheme: dark;
 }
 
 @keyframes develop {
@@ -128,14 +136,15 @@ body {
   background: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
 }
 
 body {
-  /* faint paper grain */
-  background-image: radial-gradient(oklch(50% 0.03 60 / 0.06) 1px, transparent 1px);
-  background-size: 4px 4px;
+  /* a soft pool of light at the top, like a lamp over the darkroom table */
+  background-image: radial-gradient(120% 70% at 50% -10%, #1f1d21 0%, transparent 70%);
+  background-attachment: fixed;
 }
 
 :focus-visible {
@@ -155,22 +164,22 @@ body {
 
 @layer components {
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-accent px-6 py-3 font-semibold text-accent-ink shadow-[0_2px_0_oklch(35%_0.14_28)] transition select-none active:translate-y-px active:shadow-none disabled:opacity-45 disabled:shadow-none;
+    @apply inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-accent px-6 py-3 font-semibold text-accent-ink shadow-[0_10px_28px_-12px_rgb(232_176_75/0.7)] transition duration-150 select-none active:scale-[0.98] disabled:cursor-default disabled:bg-raised disabled:text-muted disabled:shadow-none;
   }
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-full border border-line bg-card px-5 py-2.5 font-semibold transition select-none active:scale-95 disabled:opacity-45;
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-line bg-card px-5 py-2.5 font-semibold text-ink transition duration-150 select-none active:scale-95 disabled:opacity-45;
   }
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-1 rounded-full px-3 py-1.5 text-sm text-muted transition active:scale-95;
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-full px-3 py-1.5 text-sm text-muted transition duration-150 hover:text-ink active:scale-95;
   }
-  /* a print on the album page: white border, soft shadow */
+  /* a print in the gallery: thin light border, deep shadow */
   .print {
-    @apply rounded-md bg-card p-1.5 shadow-[0_1px_2px_oklch(30%_0.03_50/0.25),0_6px_16px_-6px_oklch(30%_0.03_50/0.35)];
+    @apply rounded-lg bg-card p-1 shadow-[0_18px_40px_-18px_rgb(0_0_0/0.9)] ring-1 ring-white/8;
   }
   .title {
-    @apply font-display font-bold tracking-tight;
+    @apply font-display font-semibold tracking-tight;
   }
   .label {
-    @apply text-[11px] font-semibold tracking-[0.14em] text-muted uppercase;
+    @apply text-[11px] font-semibold tracking-[0.16em] text-muted uppercase;
   }
 }
