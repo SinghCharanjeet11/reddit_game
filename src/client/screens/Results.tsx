@@ -1,22 +1,16 @@
 /**
- * End-of-day screen. Judges want ONE clear end screen with a meaningful next step.
- *
- * TODO(Member B):
- *  - the full photo, its title, year, place, and the credit line (credit is REQUIRED on screen)
- *  - score breakdown: year · place · bonus, counting up
- *  - crowd map: everyone's first pins as a heat map + your tries + the answer pin
- *  - crowd years: histogram with the answer marked
- *  - "You beat 72% of players", streak flame, rank, countdown to the next photo (00:00 UTC)
- *  - share button → api.share() (posts the emoji grid under the pinned comment), then toast
- *  - secondary: leaderboard sheet, photo archive
+ * End-of-day screen: the answer and its credit, the score counting up, how the crowd
+ * guessed (pins + years), and one clear next step: share the grid in the comments.
+ * Secondary: the leaderboard and the photo album.
  */
-import { showToast } from '@devvit/web/client';
-import { useState } from 'react';
-import type { DaySummary, InitResponse, TryResult } from '../../shared/api';
-import { GAME_NAME, MAX_TRIES, MIN_CROWD_FOR_CONFIDENCE } from '../../shared/game';
+import { navigateTo, showToast } from '@devvit/web/client';
+import { useEffect, useState } from 'react';
+import type { DaySummary, InitResponse, LeaderboardResponse, TryResult } from '../../shared/api';
+import { GAME_NAME, MAX_DAILY_SCORE, MAX_TRIES, MIN_CROWD_FOR_CONFIDENCE, YEAR_BUCKET, YEAR_MAX, YEAR_MIN } from '../../shared/game';
 import { api } from '../api/client';
 import { MapPicker, type MapMarker } from '../components/MapPicker';
 import { PhotoReveal } from '../components/PhotoReveal';
+import { TryList } from '../components/TryList';
 
 type Props = {
   init: InitResponse;
@@ -27,12 +21,16 @@ type Props = {
 
 export const Results = ({ init, tries, summary, onOpenArchive }: Props) => {
   const [sharing, setSharing] = useState(false);
-  const { answer, score, crowd } = summary;
+  const [shared, setShared] = useState<{ url: string | null } | null>(null);
+  const [board, setBoard] = useState(false);
+  const { answer, score, crowd, stats } = summary;
+  const total = useCountUp(score.total);
 
   const share = async () => {
     setSharing(true);
     try {
-      await api.share();
+      const res = await api.share();
+      setShared({ url: res.commentUrl });
       showToast('Shared to the comments!');
     } catch {
       showToast('Could not share right now');
@@ -43,47 +41,254 @@ export const Results = ({ init, tries, summary, onOpenArchive }: Props) => {
 
   const markers: MapMarker[] = [
     ...crowd.pins.map((at): MapMarker => ({ at, tone: 'crowd' })),
-    ...tries.map((t): MapMarker => ({ at: t.guess.location, tone: t.place.heat })),
+    ...tries.map((t): MapMarker => ({ at: t.guess.location, tone: t.place.heat, label: String(t.tryNumber) })),
     { at: answer.location, tone: 'answer' },
   ];
 
+  const forming = crowd.players < MIN_CROWD_FOR_CONFIDENCE;
+
   return (
-    <div className="flex h-full flex-col gap-3 overflow-y-auto p-4">
-      <h1 className="text-lg font-bold">
-        {GAME_NAME} #{init.puzzleNumber} · {summary.solved ? `${tries.length}/${MAX_TRIES}` : `X/${MAX_TRIES}`}
-      </h1>
-      <PhotoReveal puzzle={init.puzzle} triesUsed={tries.length} full />
-      <div>
-        <p className="text-xl font-bold">
-          {answer.place}, {answer.year}
-        </p>
-        <p className="text-sm">{answer.title}</p>
-        <p className="text-xs text-neutral-500">{answer.credit}</p>
+    <div className="h-full overflow-y-auto">
+      <div className="mx-auto flex max-w-xl flex-col gap-4 p-3 pb-8">
+        <header className="flex items-center justify-between">
+          <h1 className="title text-lg">
+            {GAME_NAME} <span className="text-muted">#{init.puzzleNumber}</span>
+          </h1>
+          <span className={`rounded-full px-2.5 py-0.5 text-sm font-bold ${summary.solved ? 'bg-exact/20 text-exact' : 'bg-cold/15 text-cold'}`}>
+            {summary.solved ? `${tries.length}/${MAX_TRIES}` : `X/${MAX_TRIES}`}
+          </span>
+        </header>
+
+        {/* the answer, written on the back of the print */}
+        <section className="flex animate-fade-up flex-col gap-2">
+          <PhotoReveal puzzle={init.puzzle} triesUsed={tries.length} full develop={false} alt={answer.title} />
+          <div className="flex items-end justify-between gap-3 px-1">
+            <div className="min-w-0">
+              <p className="title text-2xl leading-tight">{answer.place}</p>
+              <p className="text-sm">{answer.title}</p>
+            </div>
+            <p className="title shrink-0 text-4xl text-accent tabular-nums">{answer.year}</p>
+          </div>
+          <p className="px-1 text-xs text-muted">
+            📷 {answer.credit}
+            {answer.sourceUrl && (
+              <>
+                {' · '}
+                <button type="button" className="underline underline-offset-2" onClick={() => navigateTo(answer.sourceUrl)}>
+                  source
+                </button>
+              </>
+            )}
+          </p>
+        </section>
+
+        {/* score */}
+        <section className="print flex animate-fade-up flex-col gap-3 p-4 [animation-delay:120ms]">
+          <div className="flex items-baseline justify-between">
+            <span className="label">Today's score</span>
+            <span className="text-xs text-muted">of {MAX_DAILY_SCORE}</span>
+          </div>
+          <p className="title text-6xl leading-none tabular-nums">{total}</p>
+          <div className="grid grid-cols-3 gap-2 text-center text-sm">
+            <Stat label="📅 Year" value={score.year} />
+            <Stat label="📍 Place" value={score.place} />
+            <Stat label="⚡ Bonus" value={score.bonus} />
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-center text-sm">
+            <Stat label="🔥 Streak" value={stats.streak} />
+            <Stat label="🏆 Rank" value={summary.rank ? `#${summary.rank}` : '–'} />
+            <Stat label="👥 Beat" value={crowd.percentile !== null && !forming ? `${crowd.percentile}%` : '–'} />
+          </div>
+          <TryList tries={tries} />
+        </section>
+
+        {/* share = the main next step */}
+        <section className="flex animate-fade-up flex-col items-center gap-2 [animation-delay:240ms]">
+          <pre className="rounded-lg bg-card px-4 py-2 font-sans text-xl leading-snug shadow-sm">{summary.grid}</pre>
+          {shared ? (
+            <div className="flex flex-col items-center gap-1">
+              <p className="text-sm font-semibold text-exact">✓ Your grid is in the comments</p>
+              {shared.url && (
+                <button type="button" className="btn-ghost underline" onClick={() => navigateTo(shared.url!)}>
+                  View your comment
+                </button>
+              )}
+            </div>
+          ) : (
+            <button className="btn-primary w-full" disabled={sharing} onClick={() => void share()}>
+              {sharing ? 'Posting…' : '💬 Share my grid in the comments'}
+            </button>
+          )}
+          <Countdown />
+        </section>
+
+        {/* the crowd */}
+        <section className="flex animate-fade-up flex-col gap-2 [animation-delay:360ms]">
+          <div className="flex items-baseline justify-between">
+            <h2 className="title text-lg">Where everyone guessed</h2>
+            <span className="text-xs text-muted">{crowd.players.toLocaleString()} players</span>
+          </div>
+          <MapPicker value={null} markers={markers} focus={answer.location} />
+          <p className="flex flex-wrap gap-x-3 text-xs text-muted">
+            <span>
+              <span className="text-accent">★</span> the answer
+            </span>
+            <span>
+              <span className="inline-block h-2 w-2 rounded-full bg-cool" /> your tries
+            </span>
+            <span>
+              <span className="inline-block h-2 w-2 rounded-full bg-accent/40" /> first guesses
+            </span>
+          </p>
+          {forming && <p className="text-xs text-muted italic">The crowd is still forming. Come back later to see more pins.</p>}
+
+          <h2 className="title mt-2 text-lg">When everyone guessed</h2>
+          <YearHistogram histogram={crowd.yearHistogram} answer={answer.year} mine={tries[0]?.guess.year ?? null} />
+          <p className="text-xs text-muted">Average score today: {Math.round(crowd.averageScore)}</p>
+        </section>
+
+        <section className="flex gap-2">
+          <button className="btn-secondary flex-1" onClick={() => setBoard(true)}>
+            🏆 Leaderboard
+          </button>
+          <button className="btn-secondary flex-1" onClick={onOpenArchive}>
+            📚 Past photos
+          </button>
+        </section>
       </div>
 
-      <p className="text-4xl font-black tabular-nums">{score.total}</p>
-      <p className="text-sm text-neutral-500">
-        Year {score.year} · Place {score.place} · Bonus {score.bonus}
-      </p>
+      {board && <LeaderboardSheet onClose={() => setBoard(false)} />}
+    </div>
+  );
+};
 
-      <MapPicker value={null} markers={markers} />
-      <p className="text-sm text-neutral-500">
-        {crowd.players < MIN_CROWD_FOR_CONFIDENCE
-          ? 'The crowd is still forming.'
-          : `${crowd.players.toLocaleString()} players${crowd.percentile !== null ? ` · you beat ${crowd.percentile}%` : ''}`}
-        {` · 🔥 ${summary.stats.streak} day streak`}
-        {summary.rank ? ` · #${summary.rank} today` : ''}
-      </p>
-      <pre className="text-lg leading-tight">{summary.grid}</pre>
+const Stat = ({ label, value }: { label: string; value: number | string }) => (
+  <div className="flex flex-col rounded-md bg-paper px-1 py-1.5">
+    <span className="text-[11px] text-muted">{label}</span>
+    <b className="text-lg tabular-nums">{value}</b>
+  </div>
+);
 
-      <div className="flex flex-wrap gap-3">
-        <button className="btn-primary" disabled={sharing} onClick={() => void share()}>
-          Share my grid
-        </button>
-        <button className="btn-secondary" onClick={onOpenArchive}>
-          Past photos
-        </button>
+/** Counts up from 0 to `target` (instantly when motion is reduced). */
+const useCountUp = (target: number, ms = 1100) => {
+  const [still] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (still) return;
+    let raf = 0;
+    const start = performance.now() + 250;
+    const tick = (now: number) => {
+      const p = Math.min(1, Math.max(0, (now - start) / ms));
+      setN(Math.round(target * (1 - (1 - p) ** 3)));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, ms, still]);
+  return still ? target : n;
+};
+
+/** Time left until the next photo (00:00 UTC). */
+const Countdown = () => {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const next = new Date(now);
+  next.setUTCHours(24, 0, 0, 0);
+  const s = Math.max(0, Math.floor((next.getTime() - now) / 1000));
+  const pad = (v: number) => String(v).padStart(2, '0');
+  return (
+    <p className="text-sm text-muted">
+      Next photo in <b className="text-ink tabular-nums">{`${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`}</b>
+    </p>
+  );
+};
+
+const YearHistogram = ({ histogram, answer, mine }: { histogram: number[]; answer: number; mine: number | null }) => {
+  const max = Math.max(1, ...histogram);
+  const bucketOf = (y: number) => Math.floor((y - YEAR_MIN) / YEAR_BUCKET);
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex h-24 items-end gap-px" role="img" aria-label={`First-try years of all players. The answer is ${answer}.`}>
+        {histogram.map((n, i) => {
+          const isAnswer = bucketOf(answer) === i;
+          const isMine = mine !== null && bucketOf(mine) === i;
+          return (
+            <div key={i} className="relative flex h-full flex-1 flex-col justify-end">
+              {isAnswer && <span className="absolute -top-0.5 left-1/2 -translate-x-1/2 text-[10px] text-accent">★</span>}
+              {isMine && !isAnswer && <span className="absolute -top-0.5 left-1/2 -translate-x-1/2 text-[9px]">▼</span>}
+              <div
+                className={`w-full origin-bottom animate-[pop_0.5s_ease-out_both] rounded-t-sm ${isAnswer ? 'bg-accent' : isMine ? 'bg-ink/60' : 'bg-ink/20'}`}
+                style={{ height: `${Math.max(3, (n / max) * 84)}%`, animationDelay: `${i * 12}ms` }}
+              />
+            </div>
+          );
+        })}
+      </div>
+      <div className="flex justify-between text-[10px] text-muted tabular-nums">
+        <span>{YEAR_MIN}</span>
+        <span>{YEAR_MIN + Math.floor(histogram.length / 2) * YEAR_BUCKET}</span>
+        <span>{YEAR_MAX}</span>
       </div>
     </div>
   );
 };
+
+const LeaderboardSheet = ({ onClose }: { onClose: () => void }) => {
+  const [data, setData] = useState<LeaderboardResponse | null | 'error'>(null);
+  useEffect(() => {
+    api
+      .leaderboard()
+      .then(setData)
+      .catch(() => setData('error'));
+  }, []);
+  const meListed = data && data !== 'error' && data.me && data.entries.some((e) => e.username === data.me!.username);
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-end bg-black/40" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-label="Today's leaderboard"
+        className="mx-auto flex max-h-[80%] w-full max-w-xl animate-fade-up flex-col gap-3 rounded-t-2xl bg-paper p-4 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between">
+          <h2 className="title text-xl">🏆 Today’s best</h2>
+          <button type="button" className="btn-ghost" onClick={onClose} aria-label="Close">
+            ✕
+          </button>
+        </div>
+        {data === null ? (
+          <p className="text-sm text-muted">Loading…</p>
+        ) : data === 'error' ? (
+          <p className="text-sm text-muted">Couldn’t load the leaderboard.</p>
+        ) : data.entries.length === 0 ? (
+          <p className="text-sm text-muted">Nobody yet. You could be first!</p>
+        ) : (
+          <ol className="flex flex-col gap-1 overflow-y-auto">
+            {data.entries.map((e) => (
+              <Row key={e.rank} rank={e.rank} name={e.username} score={e.score} me={e.username === data.me?.username} />
+            ))}
+            {data.me && !meListed && (
+              <>
+                <li className="text-center text-muted">⋯</li>
+                <Row rank={data.me.rank} name={data.me.username} score={data.me.score} me />
+              </>
+            )}
+          </ol>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const MEDAL = ['🥇', '🥈', '🥉'];
+const Row = ({ rank, name, score, me }: { rank: number; name: string; score: number; me: boolean }) => (
+  <li className={`flex items-center gap-3 rounded-lg px-3 py-2 ${me ? 'bg-accent/15 font-semibold' : 'bg-card'}`}>
+    <span className="w-7 text-center tabular-nums">{MEDAL[rank - 1] ?? rank}</span>
+    <span className="flex-1 truncate">u/{name}</span>
+    <b className="tabular-nums">{score}</b>
+  </li>
+);
