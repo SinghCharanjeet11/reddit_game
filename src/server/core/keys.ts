@@ -31,6 +31,9 @@ export const keys = {
   playerLock: (day: DayKey, userId: string) => `player:lock:${day}:${userId}`,
   /** counter (one share per day); `${key}:url` holds the comment link */
   playerShare: (day: DayKey, userId: string) => `player:share:${day}:${userId}`,
+  /** Devvit Journeys id for this player's run at a day (expires after 2 days). */
+  playerJourney: (day: DayKey, userId: string) =>
+    `player:journey:${day}:${userId}`,
 
   /** zset: username → daily total */
   leaderboard: (day: DayKey) => `lb:${day}`,
