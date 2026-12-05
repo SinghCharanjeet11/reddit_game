@@ -22,6 +22,16 @@ export type GameState = {
 
 const ONBOARDED_KEY = 'whenandwhere:onboarded';
 
+/** Devvit Journeys "App.Ready": tells Reddit the game is interactive (Games tab). Never in mock mode. */
+const reportAppReady = () => {
+  if (import.meta.env.VITE_MOCK === 'true') return;
+  import('@devvit/analytics/client/reddit')
+    .then(({ telemetry }) => telemetry.appReady())
+    .catch(() => {
+      // telemetry must never break the game
+    });
+};
+
 const seenOnboarding = () => {
   try {
     return localStorage.getItem(ONBOARDED_KEY) === '1';
@@ -52,6 +62,7 @@ export const useGame = () => {
           summary: init.summary,
           phase: init.summary ? 'results' : firstTime ? 'onboarding' : 'play',
         }));
+        reportAppReady();
       } catch (err) {
         setState((s) => ({ ...s, phase: 'error', error: String(err) }));
       }
@@ -65,8 +76,11 @@ export const useGame = () => {
     } catch {
       // storage can be blocked in webviews; onboarding just shows again next time
     }
-    setState((s) => ({ ...s, phase: 'play' }));
+    setState((s) => ({ ...s, phase: s.summary ? 'results' : 'play' }));
   }, []);
+
+  /** "How to play" from the Play screen. */
+  const showHelp = useCallback(() => setState((s) => ({ ...s, phase: 'onboarding' })), []);
 
   const submitGuess = useCallback(async (guess: Guess) => {
     setState((s) => ({ ...s, busy: true, error: null }));
@@ -81,5 +95,5 @@ export const useGame = () => {
   /** Called by the Play screen after it has shown the last try's feedback. */
   const showResults = useCallback(() => setState((s) => (s.summary ? { ...s, phase: 'results' } : s)), []);
 
-  return { state, actions: { finishOnboarding, submitGuess, showResults } } as const;
+  return { state, actions: { finishOnboarding, showHelp, submitGuess, showResults } } as const;
 };

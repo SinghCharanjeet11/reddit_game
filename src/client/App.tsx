@@ -14,9 +14,22 @@ export const App = () => {
 
   switch (state.phase) {
     case 'loading':
-      return <Centered>Developing today's photo…</Centered>;
+      return (
+        <Centered>
+          <div className="print h-24 w-32 animate-pulse" />
+          <p className="title text-lg">Developing today's photo…</p>
+        </Centered>
+      );
     case 'error':
-      return <Centered>Something went wrong. Please reopen the post.</Centered>;
+      return (
+        <Centered>
+          <p className="text-3xl">🎞️</p>
+          <p className="title text-lg">The film got stuck.</p>
+          <button className="btn-secondary" onClick={() => window.location.reload()}>
+            Try again
+          </button>
+        </Centered>
+      );
     case 'onboarding':
       return <Onboarding onDone={actions.finishOnboarding} />;
     case 'play':
@@ -29,6 +42,7 @@ export const App = () => {
           error={state.error}
           onGuess={(g) => void actions.submitGuess(g)}
           onSeeResults={actions.showResults}
+          onHelp={actions.showHelp}
         />
       ) : null;
     case 'results':
@@ -44,5 +58,5 @@ export const App = () => {
 };
 
 const Centered = ({ children }: { children: ReactNode }) => (
-  <div className="flex h-full items-center justify-center p-6 text-neutral-500">{children}</div>
+  <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-muted">{children}</div>
 );

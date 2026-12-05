@@ -1,29 +1,73 @@
 /**
- * Inline view shown in the Reddit feed. MUST stay tiny and fast (no heavy deps).
- * Judges want: game name, date, short description, stats, one clear "Play" button.
- *
- * TODO(Member B): a blurred/cropped teaser of today's photo, "N players today", your streak, "Done ✓" state.
- *  (Needs data: either fetch /api/init here, or ask Member A for a lighter /api/splash endpoint.)
+ * Inline view shown in the Reddit feed. MUST stay tiny and fast (no heavy deps: no map, no game screens).
+ * The shell renders at once; the teaser crop, players today, streak and "Done ✓" fill in from /api/init.
  */
 import './styles/index.css';
 
 import { context, requestExpandedMode } from '@devvit/web/client';
-import { StrictMode } from 'react';
+import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { GAME_NAME } from '../shared/game';
+import type { InitResponse } from '../shared/api';
+import { GAME_NAME, MAX_TRIES, REVEAL_ZOOM } from '../shared/game';
+import { api } from './api/client';
 
-export const Splash = () => (
-  <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
-    <h1 className="text-3xl font-black">{GAME_NAME}</h1>
-    <p className="text-neutral-600 dark:text-neutral-300">
-      One photo. Guess when and where it was taken. 5 tries.
-    </p>
-    <button className="btn-primary" onClick={(e) => requestExpandedMode(e.nativeEvent, 'game')}>
-      Play today's photo
-    </button>
-    {context.username && <p className="text-xs text-neutral-500">Playing as u/{context.username}</p>}
-  </div>
-);
+export const Splash = () => {
+  const [init, setInit] = useState<InitResponse | null>(null);
+  const [imgReady, setImgReady] = useState(false);
+
+  useEffect(() => {
+    api
+      .init()
+      .then(setInit)
+      .catch(() => {
+        // the splash still works without data
+      });
+  }, []);
+
+  const done = !!init?.summary;
+  const started = !done && (init?.tries.length ?? 0) > 0;
+  const zoom = done ? 1 : REVEAL_ZOOM[0];
+
+  return (
+    <div className="mx-auto flex h-full max-w-xl items-center gap-4 p-4">
+      <button
+        type="button"
+        aria-label="Open today's photo"
+        className="print relative aspect-[3/4] w-[38%] max-w-44 shrink-0 overflow-hidden"
+        onClick={(e) => requestExpandedMode(e.nativeEvent, 'game')}
+      >
+        <div className="relative h-full w-full overflow-hidden rounded-[3px] bg-[oklch(20%_0.02_50)]">
+          {init && (
+            <img
+              src={init.puzzle.image}
+              alt=""
+              onLoad={() => setImgReady(true)}
+              className={`h-full w-full object-cover transition-opacity duration-500 ${imgReady ? 'opacity-100' : 'opacity-0'} ${done ? '' : 'sepia-[0.35]'}`}
+              style={{ transform: `scale(${zoom})`, transformOrigin: `${init.puzzle.focus.x * 100}% ${init.puzzle.focus.y * 100}%` }}
+            />
+          )}
+          {!done && <span className="absolute right-1.5 bottom-1.5 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white">🔍 when? where?</span>}
+        </div>
+      </button>
+
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <p className="label">{init ? `Daily photo #${init.puzzleNumber}` : 'Daily photo'}</p>
+        <h1 className="title text-[clamp(1.5rem,8vw,2.25rem)] leading-none">{GAME_NAME}</h1>
+        <p className="text-sm text-muted">One photo. Guess the year and drop a pin. {MAX_TRIES} tries.</p>
+
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
+          {init && init.playersToday > 0 && <span>👥 {init.playersToday.toLocaleString()} played today</span>}
+          {init && init.stats.streak > 0 && <span>🔥 {init.stats.streak} day streak</span>}
+        </div>
+
+        <button className="btn-primary mt-1 self-start px-5 py-2.5 whitespace-nowrap" onClick={(e) => requestExpandedMode(e.nativeEvent, 'game')}>
+          {done ? `Done ✓ · ${init!.summary!.score.total} pts` : started ? `Continue · try ${init!.tries.length + 1}/${MAX_TRIES}` : 'Play now ▶'}
+        </button>
+        {context.username && <p className="text-[11px] text-muted">Playing as u/{context.username}</p>}
+      </div>
+    </div>
+  );
+};
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
