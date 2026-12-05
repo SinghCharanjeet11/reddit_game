@@ -9,7 +9,7 @@
 export const context = {
   username: 'mock_player',
   postId: 't3_mock',
-  subredditName: 'ThenAndThere_dev',
+  subredditName: 'when_and_where_ga_dev',
 };
 
 export const navigateTo = (url: string | { url: string }) => {

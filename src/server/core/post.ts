@@ -17,7 +17,7 @@ export const createDailyPost = async (day: DayKey = todayKey()) => {
   await getPuzzleForDay(day); // freeze the photo now
 
   const post = await reddit.submitCustomPost({
-    title: `${GAME_NAME} #${puzzleNumber(day)}: when and where was this photo taken?`,
+    title: `${GAME_NAME} #${puzzleNumber(day)}: guess the year and the place of this photo`,
   });
 
   await Promise.all([

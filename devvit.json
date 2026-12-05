@@ -28,14 +28,14 @@
   "menu": {
     "items": [
       {
-        "label": "Then & There: create today's post",
+        "label": "When & Where: create today's post",
         "description": "Creates today's daily puzzle post if it doesn't exist yet",
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/post-create"
       },
       {
-        "label": "Then & There: queue a photo",
+        "label": "When & Where: queue a photo",
         "description": "Add a photo puzzle for an upcoming day",
         "location": "subreddit",
         "forUserType": "moderator",

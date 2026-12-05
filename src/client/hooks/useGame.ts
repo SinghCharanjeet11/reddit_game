@@ -20,7 +20,7 @@ export type GameState = {
   busy: boolean;
 };
 
-const ONBOARDED_KEY = 'thenandthere:onboarded';
+const ONBOARDED_KEY = 'whenandwhere:onboarded';
 
 const seenOnboarding = () => {
   try {

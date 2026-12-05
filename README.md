@@ -1,4 +1,4 @@
-# Then & There 📸
+# When & Where 📸
 
 A daily photo game for Reddit, built on [Devvit Web](https://developers.reddit.com/docs).
 
