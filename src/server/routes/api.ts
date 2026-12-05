@@ -10,6 +10,7 @@ import {
   type ArchiveResponse,
   type DayKey,
   type DaySummary,
+  type Guess,
   type ErrorResponse,
   type GuessResponse,
   type InitResponse,
@@ -21,7 +22,8 @@ import { isFinished, isSolved, placeFeedback, sanitizeGuess, scoreDay, shareGrid
 import { MAX_TRIES, puzzleNumber, todayKey } from '../../shared/game';
 import { getCrowdStats, getCrowdTotals, getPlayersToday, recordFinish, recordFirstGuess } from '../core/crowd';
 import { getDayForPost } from '../core/post';
-import { EMPTY_STATS, completeDay, getPlayerStats, getPlayerTries, savePlayerTries } from '../core/player';
+import { EMPTY_STATS, completeDay, getPlayerStats, getPlayerTries, savePlayerTries, tryLock, unlock } from '../core/player';
+import { updateFlair } from '../core/flair';
 import { getRank, getTop, submitScore } from '../core/leaderboard';
 import { getPuzzleForDay, peekPuzzle, toAnswer, toPrompt, type Puzzle } from '../core/puzzles';
 import { shareResult } from '../core/comments';
@@ -29,7 +31,7 @@ import { keys } from '../core/keys';
 
 export const api = new Hono();
 
-const fail = (c: Context, message: string, status: 400 | 401 | 404 | 500 = 400) =>
+const fail = (c: Context, message: string, status: 400 | 401 | 404 | 409 | 500 = 400) =>
   c.json<ErrorResponse>({ status: 'error', message }, status);
 
 /** Strip "/api" – Hono routes here are mounted under /api in index.ts. */
@@ -91,8 +93,16 @@ api.post(path(ROUTES.guess), async (c) => {
   if (!guess) return fail(c, 'Invalid guess');
 
   const day = await getDayForPost(postId);
+  if (!(await tryLock(day, userId))) return fail(c, 'Already checking your last guess', 409);
+  try {
+    return await handleGuess(c, day, userId, guess);
+  } finally {
+    await unlock(day, userId);
+  }
+});
+
+const handleGuess = async (c: Context, day: DayKey, userId: string, guess: Guess) => {
   const puzzle = await getPuzzleForDay(day);
-  // TODO(Member A): two taps at once could both append a try. Guard with redis.watch()/multi or a short lock.
   const tries = await getPlayerTries(day, userId);
 
   if (isFinished(tries)) {
@@ -120,14 +130,15 @@ api.post(path(ROUTES.guess), async (c) => {
   if (isFinished(next)) {
     const { total } = scoreDay(next);
     const username = (await reddit.getCurrentUsername()) ?? userId;
-    const { firstTime } = await completeDay(day, userId, total);
-    if (firstTime) await Promise.all([submitScore(day, username, total), recordFinish(day, total)]);
-    // TODO(Member A): update flair here (core/flair.ts), in a try/catch.
+    const { firstTime, stats } = await completeDay(day, userId, total);
+    if (firstTime) {
+      await Promise.all([submitScore(day, username, total), recordFinish(day, total), updateFlair(username, stats)]);
+    }
     summary = await buildSummary(day, puzzle, next, userId);
   }
 
   return c.json<GuessResponse>({ type: 'guess', result, tries: next, triesLeft: MAX_TRIES - next.length, summary });
-});
+};
 
 api.post(path(ROUTES.share), async (c) => {
   const { postId, userId } = context;
@@ -135,9 +146,22 @@ api.post(path(ROUTES.share), async (c) => {
   const day = await getDayForPost(postId);
   const tries = await getPlayerTries(day, userId);
   if (!isFinished(tries)) return fail(c, 'Finish the puzzle first');
+
+  // One share per player per day: a second tap returns the first comment instead of posting again.
+  const shareKey = keys.playerShare(day, userId);
+  if ((await redis.incrBy(shareKey, 1)) > 1) {
+    return c.json<ShareResponse>({ type: 'share', commentUrl: (await redis.get(`${shareKey}:url`)) ?? null });
+  }
   const username = (await reddit.getCurrentUsername()) ?? 'someone';
-  const commentUrl = await shareResult(day, username, tries.length, isSolved(tries), scoreDay(tries).total, shareGrid(tries));
-  return c.json<ShareResponse>({ type: 'share', commentUrl });
+  try {
+    const commentUrl = await shareResult(day, username, tries.length, isSolved(tries), scoreDay(tries).total, shareGrid(tries));
+    if (commentUrl) await redis.set(`${shareKey}:url`, commentUrl);
+    return c.json<ShareResponse>({ type: 'share', commentUrl });
+  } catch (err) {
+    await redis.del(shareKey); // let them try again
+    console.error('share failed', err);
+    return fail(c, 'Could not share right now', 500);
+  }
 });
 
 api.get(path(ROUTES.leaderboard), async (c) => {

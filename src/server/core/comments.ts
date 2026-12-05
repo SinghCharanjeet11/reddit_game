@@ -29,7 +29,6 @@ export const createPinnedComment = async (postId: `t3_${string}` | string, day: 
  * TODO(Member A):
  *  - decide: post as the app account (simple) or as the user (needs user-action
  *    permission in devvit.json – check Devvit docs "runAs").
- *  - only allow one share per player per day.
  */
 export const shareResult = async (
   day: DayKey,

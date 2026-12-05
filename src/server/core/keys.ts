@@ -25,6 +25,12 @@ export const keys = {
   playerTries: (day: DayKey, userId: string) => `player:tries:${day}:${userId}`,
   /** hash: streak, bestStreak, gamesPlayed, totalScore, lastDay */
   playerStats: (userId: string) => `player:stats:${userId}`,
+  /** hash: dayKey → daily total (every day a player finished, old posts included) */
+  playerDays: (userId: string) => `player:days:${userId}`,
+  /** short-lived counter that stops two guesses being processed at once */
+  playerLock: (day: DayKey, userId: string) => `player:lock:${day}:${userId}`,
+  /** counter (one share per day); `${key}:url` holds the comment link */
+  playerShare: (day: DayKey, userId: string) => `player:share:${day}:${userId}`,
 
   /** zset: username → daily total */
   leaderboard: (day: DayKey) => `lb:${day}`,

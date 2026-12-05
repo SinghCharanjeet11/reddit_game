@@ -1,7 +1,7 @@
 /** Per-player state: today's tries, streaks and lifetime stats. */
 import { redis } from '@devvit/web/server';
 import type { DayKey, PlayerStats, TryResult } from '../../shared/api';
-import { addDays } from '../../shared/game';
+import { addDays, todayKey } from '../../shared/game';
 import { keys } from './keys';
 
 export const getPlayerTries = async (day: DayKey, userId: string): Promise<TryResult[]> => {
@@ -21,11 +21,13 @@ export const savePlayerTries = async (day: DayKey, userId: string, tries: TryRes
 
 export const EMPTY_STATS: PlayerStats = { streak: 0, bestStreak: 0, gamesPlayed: 0, averageScore: 0 };
 
-export const getPlayerStats = async (userId: string): Promise<PlayerStats> => {
+export const getPlayerStats = async (userId: string, today: DayKey = todayKey()): Promise<PlayerStats> => {
   const raw = await redis.hGetAll(keys.playerStats(userId));
   const gamesPlayed = Number(raw.gamesPlayed ?? 0);
+  // A streak is only alive if the last daily photo you finished was today's or yesterday's.
+  const alive = raw.lastDay === today || raw.lastDay === addDays(today, -1);
   return {
-    streak: Number(raw.streak ?? 0),
+    streak: alive ? Number(raw.streak ?? 0) : 0,
     bestStreak: Number(raw.bestStreak ?? 0),
     gamesPlayed,
     averageScore: gamesPlayed ? Math.round(Number(raw.totalScore ?? 0) / gamesPlayed) : 0,
@@ -33,29 +35,49 @@ export const getPlayerStats = async (userId: string): Promise<PlayerStats> => {
 };
 
 /**
- * Call once when a player's day ends.
- * Streak continues if their previous finished day was yesterday.
- * Returns `firstTime: false` if this day was already counted (safe to call twice).
+ * Call once when a player's day ends. Safe to call twice: the second call changes nothing.
+ *
+ * Every finished day counts towards games played and the average score, but only
+ * TODAY's photo moves the streak. Replaying an old post never resets or extends it.
  */
 export const completeDay = async (
   day: DayKey,
   userId: string,
-  dailyScore: number
+  dailyScore: number,
+  today: DayKey = todayKey()
 ): Promise<{ stats: PlayerStats; firstTime: boolean }> => {
+  const firstTime = (await redis.hSetNX(keys.playerDays(userId), day, String(dailyScore))) === 1;
+  if (!firstTime) return { stats: await getPlayerStats(userId, today), firstTime };
+
   const key = keys.playerStats(userId);
   const raw = await redis.hGetAll(key);
-  if (raw.lastDay === day) return { stats: await getPlayerStats(userId), firstTime: false };
-
-  // TODO(Member A): replaying an OLD post must not reset a streak – only count `day === todayKey()` for streaks.
-  const streak = raw.lastDay === addDays(day, -1) ? Number(raw.streak ?? 0) + 1 : 1;
-  const bestStreak = Math.max(streak, Number(raw.bestStreak ?? 0));
-
-  await redis.hSet(key, {
-    lastDay: day,
-    streak: String(streak),
-    bestStreak: String(bestStreak),
+  const update: Record<string, string> = {
     gamesPlayed: String(Number(raw.gamesPlayed ?? 0) + 1),
     totalScore: String(Number(raw.totalScore ?? 0) + dailyScore),
-  });
-  return { stats: await getPlayerStats(userId), firstTime: true };
+  };
+
+  if (day === today) {
+    const streak = raw.lastDay === addDays(day, -1) ? Number(raw.streak ?? 0) + 1 : 1;
+    update.lastDay = day;
+    update.streak = String(streak);
+    update.bestStreak = String(Math.max(streak, Number(raw.bestStreak ?? 0)));
+  }
+
+  await redis.hSet(key, update);
+  return { stats: await getPlayerStats(userId, today), firstTime };
+};
+
+/**
+ * Lets one guess through at a time per player and day (stops a double tap adding two tries).
+ * Returns false if another guess is already being processed.
+ */
+export const tryLock = async (day: DayKey, userId: string): Promise<boolean> => {
+  const key = keys.playerLock(day, userId);
+  const n = await redis.incrBy(key, 1);
+  await redis.expire(key, 10); // always (re)set, so a crashed request can never lock a player out
+  return n === 1;
+};
+
+export const unlock = async (day: DayKey, userId: string) => {
+  await redis.del(keys.playerLock(day, userId));
 };
