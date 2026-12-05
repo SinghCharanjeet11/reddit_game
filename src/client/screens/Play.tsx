@@ -55,6 +55,11 @@ export const Play = ({ init, tries, finished, busy, error, onGuess, onSeeResults
   if (seenTries !== tries.length) {
     setSeenTries(tries.length);
     if (yearTry) setYear(yearTry.guess.year);
+    else {
+      // move the wheels to the nearest year that's still possible
+      const open = yearBounds(tries);
+      setYear((y) => Math.min(open.max, Math.max(open.min, y)));
+    }
     setTab(yearTry ? 'where' : 'when');
   }
 
