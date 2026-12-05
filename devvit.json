@@ -1,6 +1,6 @@
 {
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
-  "name": "then-and-there",
+  "name": "when-and-where-game",
   "post": {
     "dir": "dist/client",
     "entrypoints": {
@@ -60,5 +60,8 @@
   "scripts": {
     "dev": "vite build --watch",
     "build": "vite build"
+  },
+  "dev": {
+    "subreddit": "when_and_where_ga_dev"
   }
 }
