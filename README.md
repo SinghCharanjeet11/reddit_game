@@ -6,7 +6,7 @@ Every day there's **one historical photo**. Guess **the year** it was taken and 
 You get **5 tries**. After each one you learn:
 
 - **Year:** earlier or later, and how close (red 25+ years · orange 10–25 · yellow within 10 · green within 2 · exact)
-- **Place:** how many km away, an arrow pointing the way, and whether you picked the right country
+- **Place:** how many km away, an arrow pointing the way, and whether you picked the right country. Within 150 km counts as found; points slide smoothly with distance.
 
 The twist: you start on a **tight crop** of the photo, and it **zooms out** after every wrong try.
 At the end you see where the whole subreddit guessed, and can share a spoiler-free grid in the comments.
@@ -16,7 +16,8 @@ At the end you see where the whole subreddit guessed, and can share a spoiler-fr
 ### What's in it
 
 - **Year wheels** like a phone's timer (century · decade · year). Years the clues have ruled out are dimmed, and the wheels move into the open range after each try.
-- **A real world map** (d3-geo + world-atlas): tap to pin, pinch or use +/- to zoom, see your earlier pins with arrows.
+- **A cartoon world map** (d3-geo + world-atlas): tap to pin, pinch or use +/- to zoom; country names appear as you zoom in; earlier pins show arrows pointing the way.
+- **A cheerful look:** Fredoka + Nunito, sunny colours, press-down buttons, confetti when you win.
 - **The crowd:** everyone's first pins on a map and a histogram of year guesses, revealed only after you finish.
 - **Streaks, flair and a daily leaderboard**; a photo album of past days.
 - **Sharing:** one tap posts your grid as a reply under the pinned comment, as you (only when you tap it).

@@ -37,7 +37,7 @@ export const Splash = () => {
         className="print relative aspect-[3/4] w-[38%] max-w-44 shrink-0 overflow-hidden"
         onClick={(e) => requestExpandedMode(e.nativeEvent, 'game')}
       >
-        <div className="relative h-full w-full overflow-hidden rounded-[3px] bg-[oklch(20%_0.02_50)]">
+        <div className="relative h-full w-full overflow-hidden rounded-xl bg-[oklch(20%_0.02_50)]">
           {init && (
             <img
               src={init.puzzle.image}

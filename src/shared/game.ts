@@ -11,8 +11,11 @@ export const MAX_TRIES = 5;
 export const YEAR_MIN = 1850;
 export const YEAR_MAX = new Date().getUTCFullYear();
 
-/** A pin this close (km) to the real spot counts as "found". */
-export const FOUND_KM = 25;
+/**
+ * A pin this close (km) to the real spot counts as "found". Generous on purpose:
+ * a finger on a phone-sized world map can't do better than a region.
+ */
+export const FOUND_KM = 150;
 
 /**
  * Photo zoom per try (the crop-reveal twist): try 1 sees a tight crop,

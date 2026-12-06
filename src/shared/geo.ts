@@ -43,7 +43,7 @@ export const yearHeat = (diff: number): Heat =>
 
 /** Place closeness bands (km off). */
 export const placeHeat = (km: number): Heat =>
-  km <= FOUND_KM ? 'exact' : km <= 250 ? 'hot' : km <= 1000 ? 'warm' : km <= 3000 ? 'cool' : 'cold';
+  km <= FOUND_KM ? 'exact' : km <= 500 ? 'hot' : km <= 1500 ? 'warm' : km <= 3500 ? 'cool' : 'cold';
 
 export const HEAT_EMOJI: Record<Heat, string> = {
   cold: '🟥', cool: '🟧', warm: '🟨', hot: '🟩', exact: '✅',
@@ -85,10 +85,13 @@ export const YEARS_FOR_ZERO = 40;
 export const yearScore = (diff: number): number =>
   Math.round(100 * (1 - Math.min(1, diff / YEARS_FOR_ZERO)) ** 1.5);
 
-/** 0..100 – within FOUND_KM = 100, 3000+ km off = 0. */
-export const KM_FOR_ZERO = 3000;
+/**
+ * 0..100 by closeness: within FOUND_KM = 100, then a smooth slide to 0 at KM_FOR_ZERO.
+ * Near misses still score well (500 km ≈ 88, 1000 km ≈ 73, 2000 km ≈ 47).
+ */
+export const KM_FOR_ZERO = 6000;
 export const placeScore = (km: number): number =>
-  km <= FOUND_KM ? 100 : Math.round(100 * (1 - Math.min(1, km / KM_FOR_ZERO)) ** 1.5);
+  km <= FOUND_KM ? 100 : Math.round(100 * (1 - Math.min(1, (km - FOUND_KM) / (KM_FOR_ZERO - FOUND_KM))) ** 2);
 
 export type ScoreBreakdown = { year: number; place: number; bonus: number; total: number };
 

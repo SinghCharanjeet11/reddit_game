@@ -56,7 +56,7 @@ export const Archive = ({ onBack }: { onBack: () => void }) => {
                   className="print flex w-full flex-col gap-1.5 pb-2 text-left transition active:scale-[0.98]"
                   style={{ transform: `rotate(${i % 2 ? 1.2 : -1.2}deg)` }}
                 >
-                  <img src={e.image} alt={e.answer.title} loading="lazy" className="aspect-[4/3] w-full rounded-[3px] object-cover sepia-[0.15]" />
+                  <img src={e.image} alt={e.answer.title} loading="lazy" className="aspect-[4/3] w-full rounded-xl object-cover sepia-[0.15]" />
                   <span className="flex items-baseline justify-between px-1">
                     <b className="title text-base">{e.answer.year}</b>
                     <span className="text-[11px] text-muted">#{e.puzzleNumber}</span>
@@ -86,14 +86,14 @@ export const Archive = ({ onBack }: { onBack: () => void }) => {
               </button>
             </div>
             <div className="print">
-              <img src={open.image} alt={open.answer.title} className="max-h-[50vh] w-full rounded-[3px] object-contain" />
+              <img src={open.image} alt={open.answer.title} className="max-h-[50vh] w-full rounded-xl object-contain" />
             </div>
             <div className="flex items-end justify-between gap-3">
               <div className="min-w-0">
                 <p className="title text-xl leading-tight">{open.answer.place}</p>
                 <p className="text-sm">{open.answer.title}</p>
               </div>
-              <p className="title text-3xl text-accent tabular-nums">{open.answer.year}</p>
+              <p className="title shrink-0 rotate-[-3deg] text-3xl rounded-xl border-2 border-ink bg-accent px-2.5 py-0.5 text-ink shadow-[0_3px_0_var(--color-ink)]">{open.answer.year}</p>
             </div>
             <p className="text-xs text-muted">
               <Icon name="camera" className="mr-1 inline h-3.5 w-3.5 align-[-2px]" />

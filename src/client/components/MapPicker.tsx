@@ -274,6 +274,16 @@ export const MapPicker = ({
     return p ? { x: p[0] * view.k + view.x, y: p[1] * view.k + view.y } : null;
   };
 
+  /** Country names once zoomed in enough for them to help: only where the name fits the shape. */
+  const labels =
+    geo && view.k >= fitK * 1.6
+      ? geo.COUNTRIES.filter((c) => c.width * view.k >= Math.max(46, c.name.length * 6.2)).flatMap((c) => {
+          const x = c.label[0] * view.k + view.x;
+          const y = c.label[1] * view.k + view.y;
+          return x > -40 && x < size.w + 40 && y > -10 && y < size.h + 10 ? [{ name: c.name, x, y }] : [];
+        })
+      : [];
+
   const crowd = markers.filter((m) => m.tone === 'crowd');
   const pins: MapMarker[] = [...markers.filter((m) => m.tone !== 'crowd'), ...(value ? [{ at: value, tone: 'pin' as const }] : [])];
 
@@ -302,6 +312,16 @@ export const MapPicker = ({
             </filter>
           </defs>
           <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>{land}</g>
+
+          {labels.length > 0 && (
+            <g className="pointer-events-none font-display" fontSize={10} fontWeight={600} textAnchor="middle" fill="var(--color-map-ink)" fillOpacity={0.85}>
+              {labels.map((l) => (
+                <text key={l.name} x={l.x} y={l.y} dy="0.35em" stroke="#ffffff" strokeOpacity={0.85} strokeWidth={3} strokeLinejoin="round" paintOrder="stroke">
+                  {l.name}
+                </text>
+              ))}
+            </g>
+          )}
 
           {crowd.length > 0 && (
             <g filter="url(#crowd-blur)" style={{ mixBlendMode: 'multiply' }}>

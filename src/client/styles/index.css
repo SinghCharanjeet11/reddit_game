@@ -1,54 +1,56 @@
 @import 'tailwindcss';
 
 /*
- * Visual identity: a darkroom gallery. Old photos look best on near-black, so the whole
- * game is dark (it sits fine in Reddit's light feed too): warm off-white ink, a gold
- * highlight for the things you act on, and clear heat colours for "how close".
- * Fonts (bundled, nothing loaded from outside Reddit): Playfair Display for titles,
- * Instrument Sans for everything you read or tap (editorial, with tabular digits).
+ * Visual identity: a sunny atlas. Cheerful and playful, like a good board game:
+ * warm cream paper, white cards with ink outlines, chunky press-down buttons in
+ * sunshine yellow, a cartoon map, and bright heat colours for "how close".
+ * Fonts (bundled, nothing loaded from outside Reddit): Fredoka for titles (round, friendly),
+ * Nunito for everything you read or tap (rounded, equal-width digits for the wheels).
  */
 @font-face {
-  font-family: 'Playfair Display Variable';
+  font-family: 'Fredoka Variable';
   font-style: normal;
   font-display: swap;
-  font-weight: 400 900;
-  src: url('../../../node_modules/@fontsource-variable/playfair-display/files/playfair-display-latin-wght-normal.woff2') format('woff2-variations');
+  font-weight: 300 700;
+  src: url('../../../node_modules/@fontsource-variable/fredoka/files/fredoka-latin-wght-normal.woff2') format('woff2-variations');
 }
 @font-face {
-  font-family: 'Instrument Sans Variable';
+  font-family: 'Nunito Variable';
   font-style: normal;
   font-display: swap;
-  font-weight: 400 700;
-  src: url('../../../node_modules/@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2') format('woff2-variations');
+  font-weight: 200 1000;
+  src: url('../../../node_modules/@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2') format('woff2-variations');
 }
 
 @theme {
-  --font-display: 'Playfair Display Variable', 'Iowan Old Style', Georgia, serif;
-  --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Fredoka Variable', 'Arial Rounded MT Bold', ui-rounded, system-ui, sans-serif;
+  --font-sans: 'Nunito Variable', ui-rounded, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
-  --color-paper: #100f11;
-  --color-card: #1b1a1d;
-  --color-raised: #26252a;
-  --color-ink: #f5f0e8;
-  --color-muted: #a8a29a;
-  --color-line: #34322f;
-  --color-accent: #e8b04b;
-  --color-accent-ink: #1b1405;
-  /* the map: a cartoon atlas laid on the dark table */
+  --color-paper: #fff4e0;
+  --color-card: #ffffff;
+  --color-raised: #ffe9bf;
+  --color-ink: #2a2140;
+  --color-muted: #6b6182;
+  --color-line: #ecd9b8;
+  --color-accent: #ffc533;
+  --color-accent-ink: #2a2140;
+  --color-pop: #ff6b6b;
+  --color-grape: #7c5cff;
+  /* the map: a cartoon atlas */
   --color-ocean: #5fb3d6;
   --color-wave: #8fd0ea;
   --color-shore: #9ed9ee;
   --color-map-shadow: #2f6f8f;
-  --color-map-ink: #22303a;
+  --color-map-ink: #2a2140;
   --color-map-pin: #ef4c3c;
   --color-map-crowd: #e8742a;
 
   /* heat bands, matching the share emoji 🟥 🟧 🟨 🟩 ✅ (far → close) */
-  --color-cold: #e5484d;
-  --color-cool: #f0803c;
-  --color-warm: #f2c94c;
-  --color-hot: #8bd17c;
-  --color-exact: #2fd68a;
+  --color-cold: #e23d4b;
+  --color-cool: #f07c1f;
+  --color-warm: #f5c518;
+  --color-hot: #43b649;
+  --color-exact: #0f9f7a;
 
   --animate-develop: develop 1.6s ease-out both;
   --animate-land: land 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -58,7 +60,7 @@
 }
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 @keyframes develop {
@@ -144,6 +146,21 @@
   }
 }
 
+/* the win: paper confetti falls, drifts and spins */
+@keyframes confetti {
+  0% {
+    transform: translate(0, 0) rotate(0);
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--drift), 105vh) rotate(var(--spin));
+    opacity: 0;
+  }
+}
+
 @keyframes zoomout {
   from {
     transform: scale(0.3);
@@ -193,25 +210,25 @@ body {
 }
 
 body {
-  /* a soft pool of light at the top, like a lamp over the darkroom table */
-  background-image: radial-gradient(120% 70% at 50% -10%, #1f1d21 0%, transparent 70%);
-  background-attachment: fixed;
+  /* a sprinkle of dots, like the paper of an old board game */
+  background-image: radial-gradient(#f3dfb8 1.3px, transparent 1.5px);
+  background-size: 22px 22px;
 }
 
-/* the parts of the browser we didn't draw still belong to the darkroom */
+/* the parts of the browser we didn't draw still belong to the game */
 ::selection {
-  background: rgb(232 176 75 / 0.35);
+  background: rgb(255 197 51 / 0.55);
   color: var(--color-ink);
 }
 html {
-  accent-color: var(--color-accent);
-  caret-color: var(--color-accent);
+  accent-color: var(--color-grape);
+  caret-color: var(--color-grape);
   scrollbar-color: var(--color-line) transparent;
   scrollbar-width: thin;
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 3px solid var(--color-grape);
   outline-offset: 2px;
 }
 
@@ -226,24 +243,24 @@ html {
 }
 
 @layer components {
+  /* chunky game buttons: they sit on an ink edge and press down when tapped */
   .btn-primary {
-    @apply inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-accent px-6 py-3 font-semibold text-accent-ink shadow-[0_10px_28px_-12px_rgb(232_176_75/0.7)] transition duration-150 select-none active:scale-[0.98] disabled:cursor-default disabled:bg-raised disabled:text-muted disabled:shadow-none;
+    @apply inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-ink bg-accent px-6 py-3 font-display text-lg font-semibold text-accent-ink shadow-[0_4px_0_var(--color-ink)] transition-[transform,box-shadow,background-color] duration-100 select-none hover:bg-[#ffd15c] active:translate-y-[3px] active:shadow-[0_1px_0_var(--color-ink)] disabled:cursor-default disabled:border-line disabled:bg-raised disabled:text-muted disabled:shadow-none;
   }
   .btn-secondary {
-    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-line bg-card px-5 py-2.5 font-semibold text-ink transition duration-150 select-none active:scale-95 disabled:opacity-45;
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-ink bg-card px-5 py-2.5 font-display font-semibold text-ink shadow-[0_3px_0_var(--color-ink)] transition-[transform,box-shadow] duration-100 select-none active:translate-y-[2px] active:shadow-[0_1px_0_var(--color-ink)] disabled:opacity-45;
   }
   .btn-ghost {
-    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-full px-3 py-1.5 text-sm text-muted transition duration-150 hover:text-ink active:scale-95;
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-full px-3 py-1.5 text-sm font-semibold text-muted transition duration-150 hover:text-ink active:scale-95;
   }
-  /* a print in the gallery: thin light border, deep shadow */
+  /* a photo print: white frame, ink outline, a little lift */
   .print {
-    @apply rounded-lg bg-card p-1 shadow-[0_18px_40px_-18px_rgb(0_0_0/0.9)] ring-1 ring-white/8;
+    @apply rounded-2xl border-2 border-ink bg-card p-1.5 shadow-[0_4px_0_rgb(42_33_64/0.85)];
   }
   .title {
-    /* lining figures: Playfair's old-style digits make years look uneven (1903 → "19o3") */
-    @apply font-display font-semibold tracking-tight lining-nums;
+    @apply font-display font-semibold;
   }
   .label {
-    @apply text-[11px] font-semibold tracking-[0.16em] text-muted uppercase;
+    @apply text-[11px] font-extrabold tracking-[0.12em] text-muted uppercase;
   }
 }

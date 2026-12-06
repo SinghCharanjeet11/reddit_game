@@ -59,7 +59,7 @@ export const PhotoReveal = ({
         role={full ? 'button' : undefined}
         aria-label={full ? 'Open the photo full-screen' : undefined}
       >
-        <div className="relative h-full w-full overflow-hidden rounded-[3px] bg-[oklch(20%_0.02_50)]">
+        <div className="relative h-full w-full overflow-hidden rounded-xl bg-[oklch(20%_0.02_50)]">
           {!loaded && <div className="absolute inset-0 animate-pulse bg-[oklch(30%_0.02_50)]" />}
           {full && (
             // blurred copy behind, so a portrait photo still fills the frame

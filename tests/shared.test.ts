@@ -45,7 +45,7 @@ test('year feedback: says which way to go, and how warm', () => {
   assert.equal(yearFeedback(1963, 1961).heat, 'hot');
 });
 
-test('place feedback: found within 25 km, compass points to the answer, country match', () => {
+test('place feedback: found within 150 km, compass points to the answer, country match', () => {
   const near = placeFeedback({ lat: 48.9, lng: 2.4 }, 'FR', PARIS, 'FR');
   assert.equal(near.found, true);
   assert.equal(near.compass, null);
@@ -53,7 +53,9 @@ test('place feedback: found within 25 km, compass points to the answer, country 
   assert.equal(far.found, false);
   assert.equal(far.compass, 'SE');
   assert.equal(far.sameCountry, false);
-  assert.equal(far.heat, 'warm');
+  assert.equal(far.heat, 'hot'); // ~340 km
+  // a pin 55 km from Kitty Hawk is a find, not a miss
+  assert.equal(placeFeedback({ lat: 36.4, lng: -76.1 }, 'US', { lat: 36.0196, lng: -75.6681 }, 'US').found, true);
   assert.equal(placeFeedback(LONDON, null, PARIS, 'FR').sameCountry, false);
 });
 
@@ -62,8 +64,10 @@ test('scores: exact = 100, far = 0, closer always scores at least as high', () =
   assert.equal(yearScore(40), 0);
   assert.ok(yearScore(3) > yearScore(12));
   assert.equal(placeScore(10), 100);
-  assert.equal(placeScore(5000), 0);
+  assert.equal(placeScore(150), 100);
+  assert.equal(placeScore(7000), 0);
   assert.ok(placeScore(300) > placeScore(1200));
+  assert.ok(placeScore(500) >= 85 && placeScore(1000) >= 70, 'near misses still score well');
 });
 
 const tryAt = (n: number, year: number, answerYear: number, at: { lat: number; lng: number }): TryResult => ({
@@ -84,7 +88,7 @@ test('a day: solved early earns the bonus, running out of tries does not', () =>
   assert.equal(isSolved(failed), false);
   assert.equal(isFinished(failed), true);
   assert.equal(scoreDay(failed).bonus, 0);
-  assert.equal(shareGrid(failed.slice(0, 2)), '📅 🟥🟥\n📍 🟨🟨');
+  assert.equal(shareGrid(failed.slice(0, 2)), '📅 🟥🟥\n📍 🟩🟩');
 });
 
 test('sanitizeGuess rejects junk and clamps ranges', () => {

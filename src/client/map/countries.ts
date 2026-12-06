@@ -31,7 +31,15 @@ const NUMERIC_TO_ALPHA2 = Object.fromEntries(
 /** Shapes without a numeric id in world-atlas. */
 const NAME_TO_ALPHA2: Record<string, string> = { Kosovo: 'XK', 'N. Cyprus': 'CY', Somaliland: 'SO' };
 
-export type Country = { code: string | null; name: string; d: string; feature: Feature<Geometry> };
+export type Country = {
+  code: string | null;
+  name: string;
+  d: string;
+  feature: Feature<Geometry>;
+  /** Where to put the name label (projection units) and how wide the shape is. */
+  label: [number, number];
+  width: number;
+};
 
 /** Map canvas size in projection units; the SVG scales it to fit. */
 export const MAP_W = 960;
@@ -52,6 +60,19 @@ export const projection = geoNaturalEarth1().fitExtent(
 
 const path = geoPath(projection);
 
+/** Label at the centroid of the country's biggest piece (so France sits in France, not the Atlantic). */
+const labelPoint = (f: Feature<Geometry>): [number, number] => {
+  const g = f.geometry;
+  if (g.type !== 'MultiPolygon') return path.centroid(f);
+  let best = g.coordinates[0]!;
+  let bestArea = -1;
+  for (const poly of g.coordinates) {
+    const a = path.area({ type: 'Polygon', coordinates: poly });
+    if (a > bestArea) [best, bestArea] = [poly, a];
+  }
+  return path.centroid({ type: 'Polygon', coordinates: best });
+};
+
 export const SPHERE_D = path({ type: 'Sphere' }) ?? '';
 export const GRATICULE_D = path(geoGraticule10()) ?? '';
 
@@ -60,6 +81,8 @@ export const COUNTRIES: Country[] = all.map((f) => ({
   name: f.properties.name,
   d: path(f) ?? '',
   feature: f,
+  label: labelPoint(f),
+  width: ((b) => b[1][0] - b[0][0])(path.bounds(f)),
 }));
 
 /** The country under a point, if any (null in the sea). */

@@ -68,7 +68,7 @@ export const Results = ({ init, tries, summary, onOpenArchive }: Props) => {
               <p className="title text-2xl leading-tight">{answer.place}</p>
               <p className="text-sm">{answer.title}</p>
             </div>
-            <p className="title shrink-0 text-4xl text-accent tabular-nums">{answer.year}</p>
+            <p className="title shrink-0 rotate-[-3deg] text-4xl rounded-xl border-2 border-ink bg-accent px-2.5 py-0.5 text-ink shadow-[0_3px_0_var(--color-ink)]">{answer.year}</p>
           </div>
           <p className="flex items-start gap-1.5 px-1 text-xs text-muted">
             <Icon name="camera" className="mt-px h-3.5 w-3.5" />
@@ -97,7 +97,7 @@ export const Results = ({ init, tries, summary, onOpenArchive }: Props) => {
               </p>
             </div>
             <p className="shrink-0 leading-none tabular-nums" aria-label={`${score.total} of ${MAX_DAILY_SCORE} points`}>
-              <span className="font-display text-5xl font-semibold lining-nums">{total}</span>
+              <span className="text-5xl font-black tracking-tight">{total}</span>
               <span className="text-sm text-muted"> / {MAX_DAILY_SCORE}</span>
             </p>
           </div>
@@ -146,7 +146,7 @@ export const Results = ({ init, tries, summary, onOpenArchive }: Props) => {
           <MapPicker value={null} markers={markers} focus={answer.location} />
           <p className="flex flex-wrap gap-x-3 text-xs text-muted">
             <span className="inline-flex items-center gap-1">
-              <Icon name="star" filled className="h-3 w-3 text-accent" /> the answer
+              <Icon name="star" filled className="h-3.5 w-3.5 fill-accent text-ink" /> the answer
             </span>
             <span>
               <span className="inline-block h-2 w-2 rounded-full bg-cool" /> your tries
@@ -234,10 +234,10 @@ const YearHistogram = ({ histogram, answer, mine }: { histogram: number[]; answe
           const isMine = mine !== null && bucketOf(mine) === i;
           return (
             <div key={i} className="relative flex h-full flex-1 flex-col justify-end">
-              {isAnswer && <Icon name="star" filled className="absolute -top-1 left-1/2 h-2.5 w-2.5 -translate-x-1/2 text-accent" />}
-              {isMine && !isAnswer && <Icon name="caretDown" className="absolute -top-1 left-1/2 h-2.5 w-2.5 -translate-x-1/2 text-ink" />}
+              {isAnswer && <Icon name="star" filled className="absolute -top-1.5 left-1/2 h-3 w-3 -translate-x-1/2 text-ink" />}
+              {isMine && !isAnswer && <Icon name="caretDown" className="absolute -top-1.5 left-1/2 h-3 w-3 -translate-x-1/2 text-grape" />}
               <div
-                className={`w-full origin-bottom animate-[pop_0.5s_ease-out_both] rounded-t-sm ${isAnswer ? 'bg-accent' : isMine ? 'bg-ink/60' : 'bg-ink/20'}`}
+                className={`w-full origin-bottom animate-[pop_0.5s_ease-out_both] rounded-t-sm ${isAnswer ? 'border-2 border-ink bg-accent' : isMine ? 'bg-grape' : 'bg-ink/15'}`}
                 style={{ height: `${Math.max(3, (n / max) * 84)}%`, animationDelay: `${i * 12}ms` }}
               />
             </div>
@@ -273,7 +273,7 @@ const LeaderboardSheet = ({ onClose }: { onClose: () => void }) => {
       >
         <div className="flex items-center justify-between">
           <h2 className="title inline-flex items-center gap-2 text-xl">
-            <Icon name="trophy" className="h-5 w-5 text-accent" /> Today’s best
+            <Icon name="trophy" className="h-5 w-5 fill-accent text-ink" /> Today’s best
           </h2>
           <button type="button" className="btn-ghost" onClick={onClose} aria-label="Close">
             <Icon name="close" className="h-5 w-5" />
@@ -304,7 +304,7 @@ const LeaderboardSheet = ({ onClose }: { onClose: () => void }) => {
 };
 
 /** Gold, silver, bronze rank badges for the top three. */
-const MEDAL = ['bg-accent text-accent-ink', 'bg-[#c9c7c2] text-[#1b1a1d]', 'bg-[#c38a5c] text-[#1b1405]'];
+const MEDAL = ['border-2 border-ink bg-accent text-ink', 'border-2 border-ink bg-[#dcd8e6] text-ink', 'border-2 border-ink bg-[#f0a96b] text-ink'];
 const Row = ({ rank, name, score, me }: { rank: number; name: string; score: number; me: boolean }) => (
   <li className={`flex items-center gap-3 rounded-lg px-3 py-2 ${me ? 'bg-accent/15 font-semibold' : 'bg-card'}`}>
     <span

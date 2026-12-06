@@ -13,6 +13,7 @@ import { MapPicker, type MapMarker } from '../components/MapPicker';
 import { preloadMap } from '../map/load';
 import { PhotoReveal } from '../components/PhotoReveal';
 import { HEAT_DOT } from '../components/heat';
+import { Confetti } from '../components/Confetti';
 import { TryList } from '../components/TryList';
 import { YearPicker } from '../components/YearPicker';
 import { Icon } from '../components/Icon';
@@ -97,6 +98,8 @@ export const Play = ({ init, tries, finished, busy, error, onGuess, onSeeResults
   };
 
   const triesLeft = MAX_TRIES - tries.length;
+  const mapMode = tab === 'where' && !finished;
+  const solved = isSolved(tries);
 
   return (
     <div className="mx-auto flex h-full max-w-xl flex-col gap-2 p-3">
@@ -122,21 +125,23 @@ export const Play = ({ init, tries, finished, busy, error, onGuess, onSeeResults
         </div>
       </header>
 
-      <PhotoReveal puzzle={init.puzzle} triesUsed={tries.length} full={finished} className="min-h-[110px] w-full flex-1" />
+      <PhotoReveal puzzle={init.puzzle} triesUsed={tries.length} full={finished} className="min-h-[96px] w-full flex-1" />
       {init.puzzle.teaser && !finished && <p className="text-center text-xs text-muted italic">“{init.puzzle.teaser}”</p>}
 
       <TryList tries={tries} />
 
       {finished ? (
-        <div className="flex animate-fade-up flex-col items-center gap-2 pt-1">
-          <p className="title text-xl">{isSolved(tries) ? (tries.length === 1 ? 'First try. Remarkable.' : `Got it in ${tries.length}!`) : 'Out of tries. Let’s see…'}</p>
+        <div className="flex animate-fade-up flex-col items-center gap-1 pt-1 text-center">
+          {solved && <Confetti />}
+          <p className="title text-2xl">{finishLine(tries)}</p>
+          <p className="text-sm font-semibold text-muted">{finishNote(tries)}</p>
           <button className={`btn-primary w-full transition-opacity ${canLeave ? '' : 'opacity-0'}`} onClick={onSeeResults} disabled={!canLeave}>
             See the answer <Icon name="arrowRight" />
           </button>
         </div>
       ) : (
         <section className="flex flex-col gap-2">
-          <div role="tablist" className="grid grid-cols-2 gap-1 rounded-full border border-line bg-card p-1 text-sm">
+          <div role="tablist" className="grid grid-cols-2 gap-1 rounded-2xl border-2 border-ink bg-raised p-1 text-sm">
             <TabButton active={tab === 'when'} onClick={() => setTab('when')} done={!!yearTry}>
               <Icon name="calendar" />
               <span>
@@ -151,7 +156,8 @@ export const Play = ({ init, tries, finished, busy, error, onGuess, onSeeResults
             </TabButton>
           </div>
 
-          <div className="relative h-[176px]">
+          {/* the map gets a box shaped like the world, so it fills it; the photo keeps the rest */}
+          <div className={mapMode ? 'relative aspect-[3/2] max-h-[58vh] min-h-[176px] w-full' : 'relative h-[176px]'}>
             {tab === 'when' ? (
               <div className="flex h-full flex-col justify-center">
                 <YearPicker value={year} onChange={setYear} disabled={busy} locked={!!yearTry} bounds={bounds} />
@@ -185,6 +191,24 @@ export const Play = ({ init, tries, finished, busy, error, onGuess, onSeeResults
   );
 };
 
+/** The big line once the day is over: cheer for a win, and credit for a near miss. */
+const finishLine = (tries: TryResult[]) => {
+  if (isSolved(tries)) return tries.length === 1 ? 'First try! Amazing!' : `Got it in ${tries.length}!`;
+  const km = Math.min(...tries.map((t) => t.place.distanceKm));
+  const years = Math.min(...tries.map((t) => t.year.diff));
+  if (km <= 500 && years <= 5) return 'So close!';
+  if (km <= 1500 || years <= 10) return 'Nice try!';
+  return 'A tricky one!';
+};
+
+const finishNote = (tries: TryResult[]) => {
+  const km = Math.min(...tries.map((t) => t.place.distanceKm));
+  const years = Math.min(...tries.map((t) => t.year.diff));
+  const place = tries.some((t) => t.place.found) ? 'place found' : `best pin ${km.toLocaleString()} km away`;
+  const year = years === 0 ? 'year spot on' : `${years} year${years === 1 ? '' : 's'} off`;
+  return `${place} · ${year}`;
+};
+
 /** The colour for a try's dot in the header: the colder of its two chips. */
 const ORDER = ['cold', 'cool', 'warm', 'hot', 'exact'] as const;
 const worst = (t: TryResult) => ORDER[Math.min(ORDER.indexOf(t.year.heat), ORDER.indexOf(t.place.heat))]!;
@@ -195,7 +219,9 @@ const TabButton = ({ active, done, onClick, children }: { active: boolean; done:
     role="tab"
     aria-selected={active}
     onClick={onClick}
-    className={`inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 truncate rounded-full px-2 py-1.5 transition duration-150 ${active ? 'bg-ink font-medium text-paper shadow' : 'text-muted hover:text-ink'} ${done ? 'ring-1 ring-exact' : ''}`}
+    className={`inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 truncate rounded-xl px-2 py-1.5 font-semibold transition duration-150 ${
+      active ? 'bg-card text-ink shadow-[0_2px_0_var(--color-ink)] ring-2 ring-ink' : 'text-muted hover:text-ink'
+    } ${done && !active ? 'text-exact' : ''}`}
   >
     {done && <Icon name="check" className="h-3.5 w-3.5 text-exact" />}
     {children}

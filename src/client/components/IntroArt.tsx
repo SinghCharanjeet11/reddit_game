@@ -9,7 +9,7 @@ import { TryList } from './TryList';
 /** An old photo of an invented harbour, starting on a detail and zooming out step by step. */
 export const IntroPhoto = () => (
   <div className="print w-60 rotate-[-2deg]">
-    <div className="relative aspect-[10/7] overflow-hidden rounded-[3px]">
+    <div className="relative aspect-[10/7] overflow-hidden rounded-xl">
       <svg
         viewBox="0 0 200 140"
         className="h-full w-full motion-safe:animate-[reveal_6s_cubic-bezier(0.22,1,0.36,1)_infinite]"
@@ -53,7 +53,7 @@ const WHEELS = [
 export const IntroGuess = () => (
   <div className="flex items-center gap-4" aria-hidden>
     <div className="relative flex gap-2 px-2.5">
-      <div className="absolute inset-x-0 top-1/2 h-9 -translate-y-1/2 rounded-lg bg-raised ring-1 ring-white/6" />
+      <div className="absolute inset-x-0 top-1/2 h-9 -translate-y-1/2 rounded-lg bg-raised ring-2 ring-ink" />
       {WHEELS.map((col, c) => (
         <div key={c} className={`relative flex flex-col items-center ${c === 0 ? 'w-10' : 'w-5'}`}>
           {col.map((d, r) => (

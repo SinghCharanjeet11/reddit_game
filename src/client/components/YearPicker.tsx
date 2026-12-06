@@ -42,7 +42,7 @@ export const YearPicker = ({ value, onChange, disabled = false, bounds = null, l
     return (
       <div className="flex flex-col items-center gap-1" aria-live="polite">
         <span className="label text-exact">Year found</span>
-        <span className="font-display text-5xl font-semibold text-ink lining-nums">{value}</span>
+        <span className="font-display text-5xl font-semibold text-ink">{value}</span>
       </div>
     );
   }
@@ -54,7 +54,7 @@ export const YearPicker = ({ value, onChange, disabled = false, bounds = null, l
         {/* the selection band */}
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 rounded-xl bg-raised ring-1 ring-white/6"
+          className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 rounded-xl bg-raised ring-2 ring-ink"
           style={{ height: ITEM + 6 }}
         />
         <Wheel
