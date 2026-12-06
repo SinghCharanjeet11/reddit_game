@@ -42,7 +42,7 @@ export const YearPicker = ({ value, onChange, disabled = false, bounds = null, l
     return (
       <div className="flex flex-col items-center gap-1" aria-live="polite">
         <span className="label text-exact">Year found</span>
-        <span className="font-display text-5xl font-semibold text-ink tabular-nums">{value}</span>
+        <span className="font-display text-5xl font-semibold text-ink lining-nums">{value}</span>
       </div>
     );
   }

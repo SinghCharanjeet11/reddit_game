@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type WheelEvent } from 'react';
 import type { Compass, LatLng } from '../../shared/api';
+import { Icon } from './Icon';
 
 type Geo = typeof import('../map/countries');
 
@@ -325,8 +326,8 @@ export const MapPicker = ({
       {!geo && <span className="absolute inset-0 grid place-items-center text-xs text-muted">Unfolding the map…</span>}
 
       {selected && onChange && !disabled && (
-        <span className="pointer-events-none absolute top-1.5 left-1.5 max-w-[60%] truncate rounded-full bg-card/90 px-2 py-0.5 text-xs font-semibold shadow-sm">
-          📍 {selected.name}
+        <span className="pointer-events-none absolute top-1.5 left-1.5 inline-flex max-w-[60%] items-center gap-1 truncate rounded-full bg-card/90 px-2 py-0.5 text-xs font-semibold shadow-sm">
+          <Icon name="pin" className="h-3.5 w-3.5 text-accent" /> {selected.name}
         </span>
       )}
 

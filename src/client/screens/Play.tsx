@@ -14,6 +14,7 @@ import { PhotoReveal } from '../components/PhotoReveal';
 import { HEAT_DOT } from '../components/heat';
 import { TryList } from '../components/TryList';
 import { YearPicker } from '../components/YearPicker';
+import { Icon } from '../components/Icon';
 
 type Props = {
   init: InitResponse;
@@ -96,7 +97,7 @@ export const Play = ({ init, tries, finished, busy, error, onGuess, onSeeResults
       <header className="flex items-center justify-between">
         <h1 className="title flex items-center gap-1.5 text-lg">
           {GAME_NAME} <span className="text-muted">#{init.puzzleNumber}</span>
-          <button type="button" onClick={onHelp} aria-label="How to play" className="grid h-6 w-6 place-items-center rounded-full border border-line font-sans text-xs text-muted">
+          <button type="button" onClick={onHelp} aria-label="How to play" className="relative grid h-6 w-6 cursor-pointer place-items-center rounded-full border border-line font-sans text-xs text-muted before:absolute before:-inset-2.5 before:content-[''] hover:text-ink">
             ?
           </button>
         </h1>
@@ -122,19 +123,25 @@ export const Play = ({ init, tries, finished, busy, error, onGuess, onSeeResults
 
       {finished ? (
         <div className="flex animate-fade-up flex-col items-center gap-2 pt-1">
-          <p className="title text-xl">{isSolved(tries) ? `Got it in ${tries.length}! 🎉` : 'Out of tries. Let’s see…'}</p>
+          <p className="title text-xl">{isSolved(tries) ? (tries.length === 1 ? 'First try. Remarkable.' : `Got it in ${tries.length}!`) : 'Out of tries. Let’s see…'}</p>
           <button className={`btn-primary w-full transition-opacity ${canLeave ? '' : 'opacity-0'}`} onClick={onSeeResults} disabled={!canLeave}>
-            See the answer →
+            See the answer <Icon name="arrowRight" />
           </button>
         </div>
       ) : (
         <section className="flex flex-col gap-2">
           <div role="tablist" className="grid grid-cols-2 gap-1 rounded-full border border-line bg-card p-1 text-sm">
             <TabButton active={tab === 'when'} onClick={() => setTab('when')} done={!!yearTry}>
-              <CalendarIcon /> When · <b className="tabular-nums">{year}</b>
+              <Icon name="calendar" />
+              <span>
+                When · <b className="tabular-nums">{year}</b>
+              </span>
             </TabButton>
             <TabButton active={tab === 'where'} onClick={() => setTab('where')} done={!!placeTry}>
-              <PinIcon /> Where · {placeTry ? <b>found</b> : pin ? <b>pinned</b> : <span className="opacity-70">tap map</span>}
+              <Icon name="pin" />
+              <span>
+                Where · {placeTry ? <b>found</b> : pin ? <b>pinned</b> : <span className="opacity-70">tap map</span>}
+              </span>
             </TabButton>
           </div>
 
@@ -184,21 +191,7 @@ const TabButton = ({ active, done, onClick, children }: { active: boolean; done:
     onClick={onClick}
     className={`inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 truncate rounded-full px-2 py-1.5 transition duration-150 ${active ? 'bg-ink font-medium text-paper shadow' : 'text-muted hover:text-ink'} ${done ? 'ring-1 ring-exact' : ''}`}
   >
-    {done && '✓ '}
+    {done && <Icon name="check" className="h-3.5 w-3.5 text-exact" />}
     {children}
   </button>
-);
-
-const CalendarIcon = () => (
-  <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-    <rect x="3" y="5" width="18" height="16" rx="2" />
-    <path d="M16 3v4M8 3v4M3 10h18" />
-  </svg>
-);
-
-const PinIcon = () => (
-  <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-    <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" />
-    <circle cx="12" cy="9.5" r="2.5" />
-  </svg>
 );

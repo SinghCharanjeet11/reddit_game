@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import type { PuzzlePrompt } from '../../shared/api';
 import { REVEAL_ZOOM } from '../../shared/game';
+import { Icon } from './Icon';
 
 type Props = {
   puzzle: PuzzlePrompt;
@@ -77,8 +78,8 @@ export const PhotoReveal = ({
           />
           {bump && <div className="pointer-events-none absolute inset-0 animate-flash bg-white" />}
           {!full && (
-            <span className="absolute right-2 bottom-2 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white tabular-nums backdrop-blur-sm">
-              🔍 {zoom.toFixed(1)}×
+            <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[11px] font-semibold text-white tabular-nums">
+              <Icon name="search" className="h-3 w-3" /> {zoom.toFixed(1)}×
             </span>
           )}
           {full && (
@@ -124,8 +125,8 @@ const Viewer = ({ src, alt, onClose }: { src: string; alt: string; onClose: () =
         className="max-h-full max-w-full object-contain transition-transform duration-300"
         style={zoomAt ? { transform: 'scale(2.5)', transformOrigin: `${zoomAt.x}% ${zoomAt.y}%` } : undefined}
       />
-      <button type="button" className="absolute top-3 right-3 h-9 w-9 rounded-full bg-white/15 text-lg text-white" aria-label="Close" onClick={onClose}>
-        ✕
+      <button type="button" className="absolute top-3 right-3 grid h-11 w-11 place-items-center rounded-full bg-white/15 text-white" aria-label="Close" onClick={onClose}>
+        <Icon name="close" className="h-5 w-5" />
       </button>
     </div>
   );

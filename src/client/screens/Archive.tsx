@@ -6,6 +6,7 @@ import { navigateTo } from '@devvit/web/client';
 import { useEffect, useState } from 'react';
 import type { ArchiveEntry } from '../../shared/api';
 import { api } from '../api/client';
+import { Icon } from '../components/Icon';
 
 const fmtDay = (day: string) =>
   new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -26,7 +27,7 @@ export const Archive = ({ onBack }: { onBack: () => void }) => {
       <div className="mx-auto flex max-w-xl flex-col gap-4 p-3 pb-8">
         <header className="flex items-center gap-2">
           <button type="button" className="btn-ghost -ml-2" onClick={onBack}>
-            ← Back
+            <Icon name="arrowLeft" /> Back
           </button>
           <h1 className="title text-xl">The album</h1>
         </header>
@@ -39,7 +40,9 @@ export const Archive = ({ onBack }: { onBack: () => void }) => {
           </div>
         ) : entries.length === 0 ? (
           <div className="flex flex-col items-center gap-3 py-16 text-center">
-            <div className="print grid h-24 w-32 rotate-[-4deg] place-items-center text-4xl">📷</div>
+            <div className="print grid h-24 w-32 rotate-[-4deg] place-items-center text-muted">
+              <Icon name="camera" className="h-9 w-9" />
+            </div>
             <p className="title text-xl">The album is empty</p>
             <p className="max-w-xs text-sm text-muted">Today's photo will be the first one in it. Come back tomorrow!</p>
           </div>
@@ -79,7 +82,7 @@ export const Archive = ({ onBack }: { onBack: () => void }) => {
                 #{open.puzzleNumber} · {fmtDay(open.dayKey)}
               </span>
               <button type="button" className="btn-ghost" onClick={() => setOpen(null)} aria-label="Close">
-                ✕
+                <Icon name="close" className="h-5 w-5" />
               </button>
             </div>
             <div className="print">
@@ -93,13 +96,14 @@ export const Archive = ({ onBack }: { onBack: () => void }) => {
               <p className="title text-3xl text-accent tabular-nums">{open.answer.year}</p>
             </div>
             <p className="text-xs text-muted">
-              📷 {open.answer.credit} ·{' '}
+              <Icon name="camera" className="mr-1 inline h-3.5 w-3.5 align-[-2px]" />
+              {open.answer.credit} ·{' '}
               <button type="button" className="underline underline-offset-2" onClick={() => navigateTo(open.answer.sourceUrl)}>
                 source
               </button>
             </p>
-            <p className="text-sm text-muted">
-              👥 {open.players.toLocaleString()} players · average score {Math.round(open.averageScore)}
+            <p className="inline-flex items-center gap-1.5 text-sm text-muted">
+              <Icon name="users" /> {open.players.toLocaleString()} players · average score {Math.round(open.averageScore)}
             </p>
           </div>
         </div>

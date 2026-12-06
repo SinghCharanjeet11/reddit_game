@@ -10,6 +10,7 @@ import { GAME_NAME, MAX_DAILY_SCORE, MAX_TRIES, MIN_CROWD_FOR_CONFIDENCE, YEAR_B
 import { api } from '../api/client';
 import { MapPicker, type MapMarker } from '../components/MapPicker';
 import { PhotoReveal } from '../components/PhotoReveal';
+import { Icon, type IconName } from '../components/Icon';
 import { TryList } from '../components/TryList';
 
 type Props = {
@@ -69,8 +70,10 @@ export const Results = ({ init, tries, summary, onOpenArchive }: Props) => {
             </div>
             <p className="title shrink-0 text-4xl text-accent tabular-nums">{answer.year}</p>
           </div>
-          <p className="px-1 text-xs text-muted">
-            📷 {answer.credit}
+          <p className="flex items-start gap-1.5 px-1 text-xs text-muted">
+            <Icon name="camera" className="mt-px h-3.5 w-3.5" />
+            <span>
+            {answer.credit}
             {answer.sourceUrl && (
               <>
                 {' · '}
@@ -79,26 +82,30 @@ export const Results = ({ init, tries, summary, onOpenArchive }: Props) => {
                 </button>
               </>
             )}
+            </span>
           </p>
         </section>
 
         {/* score */}
         <section className="print flex animate-fade-up flex-col gap-3 p-4 [animation-delay:120ms]">
-          <div className="flex items-baseline justify-between">
-            <span className="label">Today's score</span>
-            <span className="text-xs text-muted">of {MAX_DAILY_SCORE}</span>
+          <div className="flex items-end justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="title text-lg">Your score</h2>
+              <p className="text-sm text-muted tabular-nums">
+                Year {score.year} · Place {score.place}
+                {score.bonus > 0 && ` · Bonus ${score.bonus}`}
+              </p>
+            </div>
+            <p className="shrink-0 leading-none tabular-nums" aria-label={`${score.total} of ${MAX_DAILY_SCORE} points`}>
+              <span className="font-display text-5xl font-semibold lining-nums">{total}</span>
+              <span className="text-sm text-muted"> / {MAX_DAILY_SCORE}</span>
+            </p>
           </div>
-          <p className="title text-6xl leading-none tabular-nums">{total}</p>
-          <div className="grid grid-cols-3 gap-2 text-center text-sm">
-            <Stat label="📅 Year" value={score.year} />
-            <Stat label="📍 Place" value={score.place} />
-            <Stat label="⚡ Bonus" value={score.bonus} />
-          </div>
-          <div className="grid grid-cols-3 gap-2 text-center text-sm">
-            <Stat label="🔥 Streak" value={stats.streak} />
-            <Stat label="🏆 Rank" value={summary.rank ? `#${summary.rank}` : '–'} />
-            <Stat label="👥 Beat" value={crowd.percentile !== null && !forming ? `${crowd.percentile}%` : '–'} />
-          </div>
+          <dl className="grid grid-cols-3 divide-x divide-line rounded-md border border-line text-center">
+            <Fact icon="flame" label="Streak" value={stats.streak === 1 ? '1 day' : `${stats.streak} days`} />
+            <Fact icon="trophy" label="Rank" value={summary.rank ? `#${summary.rank}` : '–'} />
+            <Fact icon="users" label="Beat" value={crowd.percentile !== null && !forming ? `${crowd.percentile}%` : '–'} />
+          </dl>
           <TryList tries={tries} />
         </section>
 
@@ -107,7 +114,9 @@ export const Results = ({ init, tries, summary, onOpenArchive }: Props) => {
           <pre className="rounded-lg bg-card px-4 py-2 font-sans text-xl leading-snug shadow-sm">{summary.grid}</pre>
           {shared ? (
             <div className="flex flex-col items-center gap-1">
-              <p className="text-sm font-semibold text-exact">✓ Your grid is in the comments</p>
+              <p className="inline-flex items-center gap-1 text-sm font-semibold text-exact">
+                <Icon name="check" /> Your grid is in the comments
+              </p>
               {shared.url && (
                 <button type="button" className="btn-ghost underline" onClick={() => navigateTo(shared.url!)}>
                   View your comment
@@ -116,7 +125,13 @@ export const Results = ({ init, tries, summary, onOpenArchive }: Props) => {
             </div>
           ) : (
             <button className="btn-primary w-full" disabled={sharing} onClick={() => void share()}>
-              {sharing ? 'Posting…' : '💬 Share my grid in the comments'}
+              {sharing ? (
+                'Posting…'
+              ) : (
+                <>
+                  <Icon name="message" className="h-5 w-5" /> Share my grid in the comments
+                </>
+              )}
             </button>
           )}
           <Countdown />
@@ -130,8 +145,8 @@ export const Results = ({ init, tries, summary, onOpenArchive }: Props) => {
           </div>
           <MapPicker value={null} markers={markers} focus={answer.location} />
           <p className="flex flex-wrap gap-x-3 text-xs text-muted">
-            <span>
-              <span className="text-accent">★</span> the answer
+            <span className="inline-flex items-center gap-1">
+              <Icon name="star" filled className="h-3 w-3 text-accent" /> the answer
             </span>
             <span>
               <span className="inline-block h-2 w-2 rounded-full bg-cool" /> your tries
@@ -149,10 +164,10 @@ export const Results = ({ init, tries, summary, onOpenArchive }: Props) => {
 
         <section className="flex gap-2">
           <button className="btn-secondary flex-1" onClick={() => setBoard(true)}>
-            🏆 Leaderboard
+            <Icon name="trophy" /> Leaderboard
           </button>
           <button className="btn-secondary flex-1" onClick={onOpenArchive}>
-            📚 Past photos
+            <Icon name="album" /> Past photos
           </button>
         </section>
       </div>
@@ -162,10 +177,12 @@ export const Results = ({ init, tries, summary, onOpenArchive }: Props) => {
   );
 };
 
-const Stat = ({ label, value }: { label: string; value: number | string }) => (
-  <div className="flex flex-col rounded-md bg-paper px-1 py-1.5">
-    <span className="text-[11px] text-muted">{label}</span>
-    <b className="text-lg tabular-nums">{value}</b>
+const Fact = ({ icon, label, value }: { icon: IconName; label: string; value: string }) => (
+  <div className="flex flex-col items-center gap-0.5 px-1 py-2">
+    <dt className="inline-flex items-center gap-1 text-[11px] text-muted">
+      <Icon name={icon} className="h-3.5 w-3.5" /> {label}
+    </dt>
+    <dd className="text-base font-semibold tabular-nums">{value}</dd>
   </div>
 );
 
@@ -217,8 +234,8 @@ const YearHistogram = ({ histogram, answer, mine }: { histogram: number[]; answe
           const isMine = mine !== null && bucketOf(mine) === i;
           return (
             <div key={i} className="relative flex h-full flex-1 flex-col justify-end">
-              {isAnswer && <span className="absolute -top-0.5 left-1/2 -translate-x-1/2 text-[10px] text-accent">★</span>}
-              {isMine && !isAnswer && <span className="absolute -top-0.5 left-1/2 -translate-x-1/2 text-[9px]">▼</span>}
+              {isAnswer && <Icon name="star" filled className="absolute -top-1 left-1/2 h-2.5 w-2.5 -translate-x-1/2 text-accent" />}
+              {isMine && !isAnswer && <Icon name="caretDown" className="absolute -top-1 left-1/2 h-2.5 w-2.5 -translate-x-1/2 text-ink" />}
               <div
                 className={`w-full origin-bottom animate-[pop_0.5s_ease-out_both] rounded-t-sm ${isAnswer ? 'bg-accent' : isMine ? 'bg-ink/60' : 'bg-ink/20'}`}
                 style={{ height: `${Math.max(3, (n / max) * 84)}%`, animationDelay: `${i * 12}ms` }}
@@ -255,9 +272,11 @@ const LeaderboardSheet = ({ onClose }: { onClose: () => void }) => {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <h2 className="title text-xl">🏆 Today’s best</h2>
+          <h2 className="title inline-flex items-center gap-2 text-xl">
+            <Icon name="trophy" className="h-5 w-5 text-accent" /> Today’s best
+          </h2>
           <button type="button" className="btn-ghost" onClick={onClose} aria-label="Close">
-            ✕
+            <Icon name="close" className="h-5 w-5" />
           </button>
         </div>
         {data === null ? (
@@ -284,10 +303,15 @@ const LeaderboardSheet = ({ onClose }: { onClose: () => void }) => {
   );
 };
 
-const MEDAL = ['🥇', '🥈', '🥉'];
+/** Gold, silver, bronze rank badges for the top three. */
+const MEDAL = ['bg-accent text-accent-ink', 'bg-[#c9c7c2] text-[#1b1a1d]', 'bg-[#c38a5c] text-[#1b1405]'];
 const Row = ({ rank, name, score, me }: { rank: number; name: string; score: number; me: boolean }) => (
   <li className={`flex items-center gap-3 rounded-lg px-3 py-2 ${me ? 'bg-accent/15 font-semibold' : 'bg-card'}`}>
-    <span className="w-7 text-center tabular-nums">{MEDAL[rank - 1] ?? rank}</span>
+    <span
+      className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-semibold tabular-nums ${MEDAL[rank - 1] ?? 'text-muted'}`}
+    >
+      {rank}
+    </span>
     <span className="flex-1 truncate">u/{name}</span>
     <b className="tabular-nums">{score}</b>
   </li>

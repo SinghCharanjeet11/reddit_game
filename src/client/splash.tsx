@@ -10,6 +10,7 @@ import { createRoot } from 'react-dom/client';
 import type { InitResponse } from '../shared/api';
 import { GAME_NAME, MAX_TRIES, REVEAL_ZOOM } from '../shared/game';
 import { api } from './api/client';
+import { Icon } from './components/Icon';
 
 export const Splash = () => {
   const [init, setInit] = useState<InitResponse | null>(null);
@@ -46,22 +47,45 @@ export const Splash = () => {
               style={{ transform: `scale(${zoom})`, transformOrigin: `${init.puzzle.focus.x * 100}% ${init.puzzle.focus.y * 100}%` }}
             />
           )}
-          {!done && <span className="absolute right-1.5 bottom-1.5 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white">🔍 when? where?</span>}
+          {!done && (
+            <span className="absolute right-1.5 bottom-1.5 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[11px] font-semibold text-white">
+              <Icon name="search" className="h-3 w-3" /> when? where?
+            </span>
+          )}
         </div>
       </button>
 
       <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <p className="label">{init ? `Daily photo #${init.puzzleNumber}` : 'Daily photo'}</p>
-        <h1 className="title text-[clamp(1.5rem,8vw,2.25rem)] leading-none">{GAME_NAME}</h1>
-        <p className="text-sm text-muted">One photo. Guess the year and drop a pin. {MAX_TRIES} tries.</p>
+        <h1 className="title text-[clamp(1.6rem,8.5vw,2.25rem)] leading-none text-balance">{GAME_NAME}</h1>
+        <p className="text-sm text-muted">
+          {init ? `Daily photo #${init.puzzleNumber}. ` : 'A daily photo. '}Guess the year and drop a pin. {MAX_TRIES} tries.
+        </p>
 
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
-          {init && init.playersToday > 0 && <span>👥 {init.playersToday.toLocaleString()} played today</span>}
-          {init && init.stats.streak > 0 && <span>🔥 {init.stats.streak} day streak</span>}
+          {init && init.playersToday > 0 && (
+            <span className="inline-flex items-center gap-1">
+              <Icon name="users" className="h-3.5 w-3.5" /> {init.playersToday.toLocaleString()} played today
+            </span>
+          )}
+          {init && init.stats.streak > 0 && (
+            <span className="inline-flex items-center gap-1">
+              <Icon name="flame" className="h-3.5 w-3.5 text-cool" /> {init.stats.streak} day streak
+            </span>
+          )}
         </div>
 
         <button className="btn-primary mt-1 self-start px-5 py-2.5 whitespace-nowrap" onClick={(e) => requestExpandedMode(e.nativeEvent, 'game')}>
-          {done ? `Done ✓ · ${init!.summary!.score.total} pts` : started ? `Continue · try ${init!.tries.length + 1}/${MAX_TRIES}` : 'Play now ▶'}
+          {done ? (
+            <>
+              <Icon name="check" /> Done · {init!.summary!.score.total} pts
+            </>
+          ) : started ? (
+            `Continue · try ${init!.tries.length + 1}/${MAX_TRIES}`
+          ) : (
+            <>
+              Play now <Icon name="play" filled className="h-3.5 w-3.5" />
+            </>
+          )}
         </button>
         {context.username && <p className="text-[11px] text-muted">Playing as u/{context.username}</p>}
       </div>

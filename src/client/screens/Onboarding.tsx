@@ -4,6 +4,7 @@
  */
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { GAME_NAME, MAX_TRIES } from '../../shared/game';
+import { CompassArrow, Icon } from '../components/Icon';
 
 type Card = { title: string; body: string; art: ReactNode };
 
@@ -20,28 +21,42 @@ const CARDS: Card[] = [
   },
   {
     title: 'Guess when and where',
-    body: 'Drag the film to pick a year, then tap the map to drop a pin.',
+    body: 'Spin the wheels to pick a year, then tap the map to drop a pin.',
     art: (
       <div className="flex items-center gap-3">
         <span className="title rounded-lg bg-[oklch(22%_0.02_50)] px-3 py-2 text-2xl text-[oklch(92%_0.02_80)] tabular-nums motion-safe:animate-[nudge_1.6s_ease-in-out_infinite_alternate]">
           1903
         </span>
-        <span className="text-4xl motion-safe:animate-bounce">📍</span>
+        <Icon name="pin" className="h-10 w-10 text-accent motion-safe:animate-[bob_1.2s_cubic-bezier(0.45,0,0.55,1)_infinite_alternate]" />
       </div>
     ),
   },
   {
     title: `Follow the clues · ${MAX_TRIES} tries`,
-    body: 'Older or later? How far, and which way? Get both right to win.',
+    body: 'Earlier or later? How far, and which way? Get both right to win.',
     art: (
       <div className="flex w-56 flex-col gap-1 text-[13px]">
         <div className="grid animate-land grid-cols-2 gap-1">
-          <span className="rounded-md border border-cold/60 bg-cold/20 px-2 py-1">1950 ◀ older</span>
-          <span className="rounded-md border border-cool/60 bg-cool/20 px-2 py-1">2.4k km ↗️</span>
+          <span className="flex items-center justify-between rounded-md border border-cold/60 bg-cold/20 px-2 py-1">
+            1950
+            <span className="inline-flex items-center gap-0.5">
+              <Icon name="arrowLeft" className="h-3.5 w-3.5" /> earlier
+            </span>
+          </span>
+          <span className="flex items-center justify-between rounded-md border border-cool/60 bg-cool/20 px-2 py-1">
+            2.4k km <CompassArrow dir="NE" />
+          </span>
         </div>
         <div className="grid animate-land grid-cols-2 gap-1 [animation-delay:400ms]">
-          <span className="rounded-md border border-hot/60 bg-hot/20 px-2 py-1">1905 ◀ older</span>
-          <span className="rounded-md border border-exact bg-exact/20 px-2 py-1">✓ found</span>
+          <span className="flex items-center justify-between rounded-md border border-hot/60 bg-hot/20 px-2 py-1">
+            1905
+            <span className="inline-flex items-center gap-0.5">
+              <Icon name="arrowLeft" className="h-3.5 w-3.5" /> earlier
+            </span>
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-md border border-exact bg-exact/20 px-2 py-1">
+            <Icon name="check" className="h-3.5 w-3.5" /> found
+          </span>
         </div>
       </div>
     ),

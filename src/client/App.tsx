@@ -5,6 +5,7 @@ import { Archive } from './screens/Archive';
 import { Onboarding } from './screens/Onboarding';
 import { Play } from './screens/Play';
 import { Results } from './screens/Results';
+import { Icon } from './components/Icon';
 
 export const App = () => {
   const { state, actions } = useGame();
@@ -23,7 +24,7 @@ export const App = () => {
     case 'error':
       return (
         <Centered>
-          <p className="text-3xl">🎞️</p>
+          <Icon name="film" className="h-9 w-9 text-muted" />
           <p className="title text-lg">The film got stuck.</p>
           <button className="btn-secondary" onClick={() => window.location.reload()}>
             Try again

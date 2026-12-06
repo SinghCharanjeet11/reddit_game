@@ -5,7 +5,7 @@
  * game is dark (it sits fine in Reddit's light feed too): warm off-white ink, a gold
  * highlight for the things you act on, and clear heat colours for "how close".
  * Fonts (bundled, nothing loaded from outside Reddit): Playfair Display for titles,
- * Inter for everything you read or tap. Pairing "Classic Elegant" from ui-ux-pro-max.
+ * Instrument Sans for everything you read or tap (editorial, with tabular digits).
  */
 @font-face {
   font-family: 'Playfair Display Variable';
@@ -15,16 +15,16 @@
   src: url('../../../node_modules/@fontsource-variable/playfair-display/files/playfair-display-latin-wght-normal.woff2') format('woff2-variations');
 }
 @font-face {
-  font-family: 'Inter Variable';
+  font-family: 'Instrument Sans Variable';
   font-style: normal;
   font-display: swap;
-  font-weight: 100 900;
-  src: url('../../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2-variations');
+  font-weight: 400 700;
+  src: url('../../../node_modules/@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2') format('woff2-variations');
 }
 
 @theme {
   --font-display: 'Playfair Display Variable', 'Iowan Old Style', Georgia, serif;
-  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
   --color-paper: #100f11;
   --color-card: #1b1a1d;
@@ -46,10 +46,10 @@
   --color-exact: #2fd68a;
 
   --animate-develop: develop 1.6s ease-out both;
-  --animate-land: land 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  --animate-land: land 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-fade-up: fade-up 0.4s ease-out both;
   --animate-flash: flash 0.45s ease-out both;
-  --animate-pop: pop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
+  --animate-pop: pop 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 :root {
@@ -120,6 +120,15 @@
   }
 }
 
+@keyframes bob {
+  from {
+    transform: translateY(-5px);
+  }
+  to {
+    transform: translateY(2px);
+  }
+}
+
 @keyframes pop {
   from {
     transform: scale(0.4);
@@ -145,6 +154,18 @@ body {
   /* a soft pool of light at the top, like a lamp over the darkroom table */
   background-image: radial-gradient(120% 70% at 50% -10%, #1f1d21 0%, transparent 70%);
   background-attachment: fixed;
+}
+
+/* the parts of the browser we didn't draw still belong to the darkroom */
+::selection {
+  background: rgb(232 176 75 / 0.35);
+  color: var(--color-ink);
+}
+html {
+  accent-color: var(--color-accent);
+  caret-color: var(--color-accent);
+  scrollbar-color: var(--color-line) transparent;
+  scrollbar-width: thin;
 }
 
 :focus-visible {
@@ -177,7 +198,8 @@ body {
     @apply rounded-lg bg-card p-1 shadow-[0_18px_40px_-18px_rgb(0_0_0/0.9)] ring-1 ring-white/8;
   }
   .title {
-    @apply font-display font-semibold tracking-tight;
+    /* lining figures: Playfair's old-style digits make years look uneven (1903 → "19o3") */
+    @apply font-display font-semibold tracking-tight lining-nums;
   }
   .label {
     @apply text-[11px] font-semibold tracking-[0.16em] text-muted uppercase;
