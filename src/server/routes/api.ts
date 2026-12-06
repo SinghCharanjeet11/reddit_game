@@ -187,7 +187,7 @@ const handleGuess = async (
     const { firstTime, stats } = await completeDay(day, userId, total);
     if (firstTime) {
       await Promise.all([
-        submitScore(day, username, total),
+        submitScore(day, username, total, next.length),
         recordFinish(day, total),
         updateFlair(username, stats),
       ]);

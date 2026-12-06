@@ -46,11 +46,11 @@
   --color-map-crowd: #e8742a;
 
   /* heat bands, matching the share emoji 🟥 🟧 🟨 🟩 ✅ (far → close) */
-  --color-cold: #e23d4b;
+  --color-cold: #d6303f;
   --color-cool: #f07c1f;
   --color-warm: #f5c518;
   --color-hot: #43b649;
-  --color-exact: #0f9f7a;
+  --color-exact: #0c8c6a;
 
   --animate-develop: develop 1.6s ease-out both;
   --animate-land: land 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;

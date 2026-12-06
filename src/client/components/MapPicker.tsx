@@ -274,13 +274,19 @@ export const MapPicker = ({
     return p ? { x: p[0] * view.k + view.x, y: p[1] * view.k + view.y } : null;
   };
 
-  /** Country names once zoomed in enough for them to help: only where the name fits the shape. */
+  /** Country names once zoomed in enough for them to help: only where the name fits, and never on top of a pin. */
+  const pinSpots = [...markers.filter((m) => m.tone !== 'crowd').map((m) => m.at), ...(value ? [value] : [])].flatMap((at) => {
+    const p = geo?.projection([at.lng, at.lat]);
+    return p ? [{ x: p[0] * view.k + view.x, y: p[1] * view.k + view.y }] : [];
+  });
+  const clearOfPins = (x: number, y: number, name: string) =>
+    pinSpots.every((p) => Math.abs(p.x - x) > name.length * 3.2 + 12 || Math.abs(p.y - y) > 16);
   const labels =
     geo && view.k >= fitK * 1.6
       ? geo.COUNTRIES.filter((c) => c.width * view.k >= Math.max(46, c.name.length * 6.2)).flatMap((c) => {
           const x = c.label[0] * view.k + view.x;
           const y = c.label[1] * view.k + view.y;
-          return x > -40 && x < size.w + 40 && y > -10 && y < size.h + 10 ? [{ name: c.name, x, y }] : [];
+          return x > -40 && x < size.w + 40 && y > -10 && y < size.h + 10 && clearOfPins(x, y, c.name) ? [{ name: c.name, x, y }] : [];
         })
       : [];
 

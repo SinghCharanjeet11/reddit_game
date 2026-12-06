@@ -176,6 +176,36 @@ test('leaderboard and crowd stats rank players and never expose user ids', async
   assert.equal(board.json.me.rank, 1);
 });
 
+test('leaderboard ties: same points go to fewer tries, then to whoever finished first', async () => {
+  await openPost();
+  const day = '2026-12-09';
+  // carol and dave both solve on try 2 (same points); carol finishes later in the day
+  as('t2_dave', 'dave');
+  await call('POST', '/api/guess', { ...exact(day), year: exact(day).year + 1 });
+  at('2026-12-09T11:00:00Z');
+  await call('POST', '/api/guess', exact(day));
+  as('t2_carol', 'carol');
+  await call('POST', '/api/guess', { ...exact(day), year: exact(day).year + 1 });
+  at('2026-12-09T15:00:00Z');
+  await call('POST', '/api/guess', exact(day));
+  // erin solves on try 1: the most points
+  as('t2_erin', 'erin');
+  await call('POST', '/api/guess', exact(day));
+  const board = await call('GET', '/api/leaderboard');
+  assert.deepEqual(
+    board.json.entries.map((e: Json) => [e.rank, e.username]),
+    [
+      [1, 'erin'],
+      [2, 'dave'],
+      [3, 'carol'],
+    ]
+  );
+  // players only ever see the points, never the packed value
+  assert.equal(board.json.entries[0].score, MAX_DAILY_SCORE);
+  assert.equal(board.json.entries[1].score, board.json.entries[2].score);
+  assert.ok(board.json.entries[1].score < MAX_DAILY_SCORE);
+});
+
 test('sharing: only after finishing, posted as the player under the pinned comment, once a day', async () => {
   await openPost();
   const pinned = fake.stickied[0];

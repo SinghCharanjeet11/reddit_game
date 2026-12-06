@@ -19,7 +19,7 @@ At the end you see where the whole subreddit guessed, and can share a spoiler-fr
 - **A cartoon world map** (d3-geo + world-atlas): tap to pin, pinch or use +/- to zoom; country names appear as you zoom in; earlier pins show arrows pointing the way.
 - **A cheerful look:** Fredoka + Nunito, sunny colours, press-down buttons, confetti when you win.
 - **The crowd:** everyone's first pins on a map and a histogram of year guesses, revealed only after you finish.
-- **Streaks, flair and a daily leaderboard**; a photo album of past days.
+- **Streaks, flair and a daily leaderboard** (ties go to fewer tries, then to whoever finished first; rank and crowd stats refresh while you look); a photo album of past days.
 - **Sharing:** one tap posts your grid as a reply under the pinned comment, as you (only when you tap it).
 - **For moderators:** a new post every day at 00:00 UTC, and a form to queue your own photo (upload or path, credit, source link).
 - **Devvit Journeys** analytics: one journey per player per day, ending with win/score.

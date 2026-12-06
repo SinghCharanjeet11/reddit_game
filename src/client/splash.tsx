@@ -30,7 +30,7 @@ export const Splash = () => {
   const zoom = done ? 1 : REVEAL_ZOOM[0];
 
   return (
-    <div className="mx-auto flex h-full max-w-xl items-center gap-4 p-4">
+    <div className="mx-auto flex h-full max-w-xl items-center gap-3 overflow-hidden p-3 min-[380px]:gap-4 min-[380px]:p-4">
       <button
         type="button"
         aria-label="Open today's photo"
@@ -48,16 +48,17 @@ export const Splash = () => {
             />
           )}
           {!done && (
-            <span className="absolute right-1.5 bottom-1.5 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[11px] font-semibold text-white">
-              <Icon name="search" className="h-3 w-3" /> when? where?
+            <span className="absolute right-1.5 bottom-1.5 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-white">
+              <Icon name="search" className="h-3 w-3" />
+              <span className="max-[379px]:hidden">when? where?</span>
             </span>
           )}
         </div>
       </button>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <h1 className="title text-[clamp(1.6rem,8.5vw,2.25rem)] leading-none text-balance">{GAME_NAME}</h1>
-        <p className="text-sm text-muted">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 min-[380px]:gap-2">
+        <h1 className="title text-[clamp(1.3rem,7vw,2.25rem)] leading-none whitespace-nowrap">{GAME_NAME}</h1>
+        <p className="text-[13px] leading-snug text-muted min-[380px]:text-sm">
           {init ? `Daily photo #${init.puzzleNumber}. ` : 'A daily photo. '}Guess the year and drop a pin. {MAX_TRIES} tries.
         </p>
 
@@ -87,7 +88,7 @@ export const Splash = () => {
             </>
           )}
         </button>
-        {context.username && <p className="text-[11px] text-muted">Playing as u/{context.username}</p>}
+        {context.username && <p className="truncate text-[11px] text-muted [@media(max-height:260px)]:hidden">Playing as u/{context.username}</p>}
       </div>
     </div>
   );

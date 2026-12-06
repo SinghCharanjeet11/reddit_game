@@ -20,7 +20,8 @@ type Props = {
   onOpenArchive: () => void;
 };
 
-export const Results = ({ init, tries, summary, onOpenArchive }: Props) => {
+export const Results = ({ init, tries, summary: first, onOpenArchive }: Props) => {
+  const summary = useLiveSummary(first);
   const [sharing, setSharing] = useState(false);
   const [shared, setShared] = useState<{ url: string | null } | null>(null);
   const [board, setBoard] = useState(false);
@@ -144,22 +145,32 @@ export const Results = ({ init, tries, summary, onOpenArchive }: Props) => {
             <span className="text-xs text-muted">{crowd.players.toLocaleString()} players</span>
           </div>
           <MapPicker value={null} markers={markers} focus={answer.location} />
-          <p className="flex flex-wrap gap-x-3 text-xs text-muted">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
             <span className="inline-flex items-center gap-1">
               <Icon name="star" filled className="h-3.5 w-3.5 fill-accent text-ink" /> the answer
             </span>
-            <span>
-              <span className="inline-block h-2 w-2 rounded-full bg-cool" /> your tries
+            <span className="inline-flex items-center gap-1">
+              <span className="grid h-4 w-4 place-items-center rounded-full border-[1.5px] border-ink bg-cool text-[9px] font-black text-ink">1</span> your tries
             </span>
-            <span>
-              <span className="inline-block h-2 w-2 rounded-full bg-map-crowd" /> first guesses
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block h-3 w-3 rounded-full bg-map-crowd/60 blur-[1.5px]" /> where others guessed first
             </span>
           </p>
           {forming && <p className="text-xs text-muted italic">The crowd is still forming. Come back later to see more pins.</p>}
 
           <h2 className="title mt-2 text-lg">When everyone guessed</h2>
           <YearHistogram histogram={crowd.yearHistogram} answer={answer.year} mine={tries[0]?.guess.year ?? null} />
-          <p className="text-xs text-muted">Average score today: {Math.round(crowd.averageScore)}</p>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block h-3 w-2 rounded-t-sm border-[1.5px] border-ink bg-accent" /> the real decade
+            </span>
+            {tries[0] && (
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-block h-3 w-2 rounded-t-sm bg-grape" /> your first guess
+              </span>
+            )}
+            <span>Average score today: {Math.round(crowd.averageScore)}</span>
+          </p>
         </section>
 
         <section className="flex gap-2">
@@ -185,6 +196,32 @@ const Fact = ({ icon, label, value }: { icon: IconName; label: string; value: st
     <dd className="text-base font-semibold tabular-nums">{value}</dd>
   </div>
 );
+
+/**
+ * Rank, "beat %" and the crowd keep changing as others finish: refresh them every
+ * 45 s while the screen is visible, and at once when the player comes back to it.
+ */
+const useLiveSummary = (first: DaySummary) => {
+  const [live, setLive] = useState(first);
+  useEffect(() => {
+    let alive = true;
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      api
+        .init()
+        .then((r) => alive && r.summary && setLive(r.summary))
+        .catch(() => {}); // keep showing what we have
+    };
+    const timer = setInterval(refresh, 45_000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
+  return live;
+};
 
 /** Counts up from 0 to `target` (instantly when motion is reduced). */
 const useCountUp = (target: number, ms = 1100) => {
