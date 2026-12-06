@@ -34,9 +34,14 @@
   --color-line: #34322f;
   --color-accent: #e8b04b;
   --color-accent-ink: #1b1405;
-  --color-sea: #121c25;
-  --color-land: #2c2b28;
-  --color-land-line: #4f4b44;
+  /* the map: a cartoon atlas laid on the dark table */
+  --color-ocean: #5fb3d6;
+  --color-wave: #8fd0ea;
+  --color-shore: #9ed9ee;
+  --color-map-shadow: #2f6f8f;
+  --color-map-ink: #22303a;
+  --color-map-pin: #ef4c3c;
+  --color-map-crowd: #e8742a;
 
   /* heat bands, matching the share emoji 🟥 🟧 🟨 🟩 ✅ (far → close) */
   --color-cold: #e5484d;

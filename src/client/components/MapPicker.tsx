@@ -8,8 +8,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type WheelEvent } from 'react';
 import type { Compass, LatLng } from '../../shared/api';
 import { Icon } from './Icon';
+import { preloadMap, type Geo } from '../map/load';
 
-type Geo = typeof import('../map/countries');
 
 export type MapMarker = {
   at: LatLng;
@@ -32,14 +32,22 @@ type Props = {
 };
 
 const TONE_FILL: Record<MapMarker['tone'], string> = {
-  pin: 'var(--color-ink)',
+  pin: 'var(--color-map-pin)',
   cold: 'var(--color-cold)',
   cool: 'var(--color-cool)',
   warm: 'var(--color-warm)',
   hot: 'var(--color-hot)',
   exact: 'var(--color-exact)',
   answer: 'var(--color-accent)',
-  crowd: 'var(--color-accent)',
+  crowd: 'var(--color-map-crowd)',
+};
+
+/** Cartoon-atlas pastels; each country keeps its colour (picked from its name). */
+const LAND = ['#f6e7b4', '#bfe3a5', '#f7c59f', '#d9c5ef', '#a8dcc8', '#f4d58d'];
+const landFill = (name: string) => {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+  return LAND[h % LAND.length]!;
 };
 
 const ARROW_DEG: Record<Compass, number> = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 };
@@ -49,9 +57,6 @@ const TAP_SLOP_PX = 8;
 const DOUBLE_TAP_MS = 320;
 
 type View = { k: number; x: number; y: number };
-
-let geoPromise: Promise<Geo> | null = null;
-const loadGeo = () => (geoPromise ??= import('../map/countries'));
 
 export const MapPicker = ({
   value,
@@ -63,17 +68,30 @@ export const MapPicker = ({
 }: Props) => {
   const box = useRef<HTMLDivElement>(null);
   const [geo, setGeo] = useState<Geo | null>(null);
+  /** Download attempts so far; bumping it retries. */
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
   const [size, setSize] = useState({ w: 0, h: 0 });
   /** null until the player pans or zooms: until then the map shows the fitted world (or `focus`). */
   const [userView, setUserView] = useState<View | null>(null);
 
   useEffect(() => {
     let alive = true;
-    void loadGeo().then((g) => alive && setGeo(g));
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    preloadMap().then(
+      (g) => alive && setGeo(g),
+      () => {
+        if (!alive) return;
+        // try once more by itself (a hiccup on a phone connection), then offer a button
+        if (attempt === 0) retry = setTimeout(() => setAttempt(1), 1200);
+        else setFailed(true);
+      }
+    );
     return () => {
       alive = false;
+      clearTimeout(retry);
     };
-  }, []);
+  }, [attempt]);
 
   useEffect(() => {
     const el = box.current;
@@ -221,22 +239,31 @@ export const MapPicker = ({
   // ── drawing ───────────────────────────────────────────────────────────────
   const selected = useMemo(() => (geo && value ? geo.countryAt(value.lng, value.lat) : null), [geo, value]);
 
+  /** The world, cartoon-atlas style: shallow-water rim, a drop shadow, pastel countries, ink outlines. */
   const land = useMemo(
     () =>
       geo && (
         <>
-          <path d={geo.SPHERE_D} fill="var(--color-sea)" />
-          <path d={geo.GRATICULE_D} fill="none" stroke="var(--color-land-line)" strokeOpacity={0.25} vectorEffect="non-scaling-stroke" strokeWidth={0.5} />
-          {geo.COUNTRIES.map((c, i) => (
-            <path
-              key={i}
-              d={c.d}
-              fill={c === selected ? 'color-mix(in oklch, var(--color-accent) 30%, var(--color-land))' : 'var(--color-land)'}
-              stroke="var(--color-land-line)"
-              strokeWidth={0.6}
-              vectorEffect="non-scaling-stroke"
-            />
-          ))}
+          <path d={geo.SPHERE_D} fill="var(--color-ocean)" />
+          <path d={geo.SPHERE_D} fill="url(#waves)" />
+          <path d={geo.GRATICULE_D} fill="none" stroke="#ffffff" strokeOpacity={0.18} strokeDasharray="2 3" vectorEffect="non-scaling-stroke" strokeWidth={0.75} />
+          {/* shallow water around every coast */}
+          <g fill="none" stroke="var(--color-shore)" strokeWidth={7} strokeLinejoin="round" vectorEffect="non-scaling-stroke">
+            {geo.COUNTRIES.map((c, i) => (
+              <path key={i} d={c.d} vectorEffect="non-scaling-stroke" />
+            ))}
+          </g>
+          {/* a soft offset shadow makes the land sit on the sea like a cut-out */}
+          <g fill="var(--color-map-shadow)" transform="translate(1.2 2)">
+            {geo.COUNTRIES.map((c, i) => (
+              <path key={i} d={c.d} />
+            ))}
+          </g>
+          <g stroke="var(--color-map-ink)" strokeWidth={1.4} strokeLinejoin="round">
+            {geo.COUNTRIES.map((c, i) => (
+              <path key={i} d={c.d} fill={c === selected ? 'var(--color-accent)' : landFill(c.name)} vectorEffect="non-scaling-stroke" />
+            ))}
+          </g>
         </>
       ),
     [geo, selected]
@@ -260,13 +287,16 @@ export const MapPicker = ({
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
       onWheel={onWheel}
-      className={`relative touch-none overflow-hidden rounded-xl border border-line bg-sea select-none ${
+      className={`relative touch-none overflow-hidden rounded-xl border-2 border-map-ink bg-ocean select-none ${
         onChange && !disabled ? 'cursor-crosshair' : 'cursor-grab'
       } ${className}`}
     >
       {size.w > 0 && (
         <svg width={size.w} height={size.h} className="absolute inset-0 block">
           <defs>
+            <pattern id="waves" width="34" height="22" patternUnits="userSpaceOnUse">
+              <path d="M3 8q3-3 6 0t6 0M20 18q3-3 6 0t6 0" fill="none" stroke="var(--color-wave)" strokeWidth={1.1} strokeLinecap="round" />
+            </pattern>
             <filter id="crowd-blur" x="-50%" y="-50%" width="200%" height="200%">
               <feGaussianBlur stdDeviation="5" />
             </filter>
@@ -274,10 +304,10 @@ export const MapPicker = ({
           <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>{land}</g>
 
           {crowd.length > 0 && (
-            <g filter="url(#crowd-blur)" style={{ mixBlendMode: 'multiply' }} className="dark:mix-blend-screen">
+            <g filter="url(#crowd-blur)" style={{ mixBlendMode: 'multiply' }}>
               {crowd.map((m, i) => {
                 const s = toScreen(m.at);
-                return s && <circle key={i} cx={s.x} cy={s.y} r={7} fill={TONE_FILL.crowd} fillOpacity={0.28} />;
+                return s && <circle key={i} cx={s.x} cy={s.y} r={7} fill={TONE_FILL.crowd} fillOpacity={0.45} />;
               })}
             </g>
           )}
@@ -291,24 +321,26 @@ export const MapPicker = ({
                   {m.arrow && (
                     <path
                       d="M0 -19 L5 -11 L-5 -11 Z"
-                      fill="var(--color-ink)"
+                      fill="var(--color-map-ink)"
+                      stroke="#ffffff"
+                      strokeWidth={1}
                       transform={`rotate(${ARROW_DEG[m.arrow]})`}
-                      opacity={0.8}
                     />
                   )}
                   {m.tone === 'pin' ? (
                     <>
-                      <path d="M0 0 C-2 -6 -8 -9 -8 -15 A8 8 0 1 1 8 -15 C8 -9 2 -6 0 0 Z" fill="var(--color-accent)" stroke="var(--color-card)" strokeWidth={1.5} />
-                      <circle cy={-15} r={3} fill="var(--color-card)" />
+                      <ellipse cy={0.5} rx={4.5} ry={1.6} fill="var(--color-map-ink)" opacity={0.35} />
+                      <path d="M0 0 C-2 -7 -9 -10 -9 -17 A9 9 0 1 1 9 -17 C9 -10 2 -7 0 0 Z" fill={TONE_FILL.pin} stroke="var(--color-map-ink)" strokeWidth={1.6} strokeLinejoin="round" />
+                      <circle cy={-17} r={3.4} fill="#ffffff" stroke="var(--color-map-ink)" strokeWidth={1.2} />
                     </>
                   ) : m.tone === 'answer' ? (
                     <>
                       <circle r={11} fill="none" stroke="var(--color-accent)" strokeWidth={2} className="motion-safe:animate-ping" style={{ transformOrigin: '0 0' }} />
-                      <path d="M0 -9 L2.6 -3 L9 -2.8 L4 1.4 L5.6 8 L0 4.4 L-5.6 8 L-4 1.4 L-9 -2.8 L-2.6 -3 Z" fill="var(--color-accent)" stroke="var(--color-card)" strokeWidth={1.5} />
+                      <path d="M0 -10 L2.9 -3.3 L10 -3.1 L4.4 1.5 L6.2 8.8 L0 4.8 L-6.2 8.8 L-4.4 1.5 L-10 -3.1 L-2.9 -3.3 Z" fill="var(--color-accent)" stroke="var(--color-map-ink)" strokeWidth={1.6} strokeLinejoin="round" />
                     </>
                   ) : (
                     <>
-                      <circle r={m.label ? 8 : 6} fill={TONE_FILL[m.tone]} stroke="var(--color-card)" strokeWidth={1.5} />
+                      <circle r={m.label ? 8.5 : 6} fill={TONE_FILL[m.tone]} stroke="var(--color-map-ink)" strokeWidth={1.6} />
                       {m.label && (
                         <text textAnchor="middle" dy="0.35em" fontSize={9} fontWeight={700} fill="oklch(20% 0.02 50)">
                           {m.label}
@@ -323,19 +355,37 @@ export const MapPicker = ({
         </svg>
       )}
 
-      {!geo && <span className="absolute inset-0 grid place-items-center text-xs text-muted">Unfolding the map…</span>}
+      {!geo &&
+        (failed ? (
+          <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-sm font-semibold text-[#173447]">
+            Couldn’t load the map.
+            <button
+              type="button"
+              className="btn-secondary min-h-10 px-4"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => {
+                setFailed(false);
+                setAttempt((a) => a + 1);
+              }}
+            >
+              Try again
+            </button>
+          </span>
+        ) : (
+          <span className="absolute inset-0 grid place-items-center text-sm font-semibold text-[#173447]">Unfolding the map…</span>
+        ))}
 
       {selected && onChange && !disabled && (
-        <span className="pointer-events-none absolute top-1.5 left-1.5 inline-flex max-w-[60%] items-center gap-1 truncate rounded-full bg-card/90 px-2 py-0.5 text-xs font-semibold shadow-sm">
-          <Icon name="pin" className="h-3.5 w-3.5 text-accent" /> {selected.name}
+        <span className="pointer-events-none absolute top-1.5 left-1.5 inline-flex max-w-[60%] items-center gap-1 truncate rounded-full border-2 border-map-ink bg-[#fff8e6] px-2 py-0.5 text-xs font-bold text-map-ink shadow-[0_2px_0_rgb(0_0_0/0.25)]">
+          <Icon name="pin" className="h-3.5 w-3.5 text-map-pin" /> {selected.name}
         </span>
       )}
 
-      <div className="absolute right-1.5 bottom-1.5 flex flex-col overflow-hidden rounded-lg border border-line bg-card/90 shadow-sm">
-        <button type="button" aria-label="Zoom in" className="h-8 w-8 text-lg leading-none active:bg-line" onClick={() => zoomAt(2, size.w / 2, size.h / 2)}>
+      <div className="absolute right-1.5 bottom-1.5 flex flex-col overflow-hidden rounded-lg border-2 border-map-ink bg-[#fff8e6] text-map-ink shadow-[0_2px_0_rgb(0_0_0/0.25)]">
+        <button type="button" aria-label="Zoom in" className="h-8 w-8 text-lg leading-none font-bold active:bg-[#f2e2b8]" onClick={() => zoomAt(2, size.w / 2, size.h / 2)}>
           +
         </button>
-        <button type="button" aria-label="Zoom out" className="h-8 w-8 border-t border-line text-lg leading-none active:bg-line" onClick={() => zoomAt(0.5, size.w / 2, size.h / 2)}>
+        <button type="button" aria-label="Zoom out" className="h-8 w-8 border-t-2 border-map-ink text-lg leading-none font-bold active:bg-[#f2e2b8]" onClick={() => zoomAt(0.5, size.w / 2, size.h / 2)}>
           −
         </button>
       </div>

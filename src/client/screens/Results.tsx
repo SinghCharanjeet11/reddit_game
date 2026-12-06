@@ -152,7 +152,7 @@ export const Results = ({ init, tries, summary, onOpenArchive }: Props) => {
               <span className="inline-block h-2 w-2 rounded-full bg-cool" /> your tries
             </span>
             <span>
-              <span className="inline-block h-2 w-2 rounded-full bg-accent/40" /> first guesses
+              <span className="inline-block h-2 w-2 rounded-full bg-map-crowd" /> first guesses
             </span>
           </p>
           {forming && <p className="text-xs text-muted italic">The crowd is still forming. Come back later to see more pins.</p>}

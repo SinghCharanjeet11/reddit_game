@@ -10,6 +10,7 @@ import type { Guess, InitResponse, LatLng, TryResult } from '../../shared/api';
 import { isSolved } from '../../shared/geo';
 import { GAME_NAME, MAX_TRIES, YEAR_MAX, YEAR_MIN } from '../../shared/game';
 import { MapPicker, type MapMarker } from '../components/MapPicker';
+import { preloadMap } from '../map/load';
 import { PhotoReveal } from '../components/PhotoReveal';
 import { HEAT_DOT } from '../components/heat';
 import { TryList } from '../components/TryList';
@@ -63,6 +64,11 @@ export const Play = ({ init, tries, finished, busy, error, onGuess, onSeeResults
     }
     setTab(yearTry ? 'where' : 'when');
   }
+
+  // Fetch the map while the player is still on the year, so "Where" opens instantly.
+  useEffect(() => {
+    preloadMap().catch(() => {}); // MapPicker retries and shows the error itself
+  }, []);
 
   // Hold the final feedback for a moment before offering the answer.
   useEffect(() => {
