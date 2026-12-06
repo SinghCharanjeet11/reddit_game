@@ -1,15 +1,27 @@
-# When & Where 📸
+# When & Where
 
 A daily photo game for Reddit, built on [Devvit Web](https://developers.reddit.com/docs).
 
-Every day there's **one photo**. Guess **the year** it was taken and **drop a pin** where it was taken.
-You get **5 tries**. After each one we tell you:
+Every day there's **one historical photo**. Guess **the year** it was taken and **drop a pin** where it was taken.
+You get **5 tries**. After each one you learn:
 
-- **Year:** older ↑ or younger ↓, and how close (🟥 25+ years · 🟧 10–25 · 🟨 within 10 · 🟩 within 2 · ✅ exact)
-- **Place:** how many km away and which way (↗️), and whether you picked the right country
+- **Year:** earlier or later, and how close (red 25+ years · orange 10–25 · yellow within 10 · green within 2 · exact)
+- **Place:** how many km away, an arrow pointing the way, and whether you picked the right country
 
-The twist: you start with a **tight crop** of the photo, and it **zooms out** after every wrong try.
-At the end you see where the whole subreddit guessed, and share a spoiler-free grid in the comments.
+The twist: you start on a **tight crop** of the photo, and it **zooms out** after every wrong try.
+At the end you see where the whole subreddit guessed, and can share a spoiler-free grid in the comments.
+
+![Playing, the map, the answer, the leaderboard and the album](docs/screens.webp)
+
+### What's in it
+
+- **Year wheels** like a phone's timer (century · decade · year). Years the clues have ruled out are dimmed, and the wheels move into the open range after each try.
+- **A real world map** (d3-geo + world-atlas): tap to pin, pinch or use +/- to zoom, see your earlier pins with arrows.
+- **The crowd:** everyone's first pins on a map and a histogram of year guesses, revealed only after you finish.
+- **Streaks, flair and a daily leaderboard**; a photo album of past days.
+- **Sharing:** one tap posts your grid as a reply under the pinned comment, as you (only when you tap it).
+- **For moderators:** a new post every day at 00:00 UTC, and a form to queue your own photo (upload or path, credit, source link).
+- **Devvit Journeys** analytics: one journey per player per day, ending with win/score.
 
 ---
 
@@ -21,9 +33,9 @@ npm install
 
 | Who | Command | What it does |
 |---|---|---|
-| Client work | `npm run dev:client` | Opens `http://localhost:5173/game.html` with a **mock server**. No Reddit login needed. |
+| Client work | `npm run dev:client` | Opens `http://localhost:5173/game.html` with a **mock server**. No Reddit login needed. Add `?new` (first visit), `?sample` (finished day) or `?empty` (empty album). |
 | Server / full app | `npm run login` then `npm run dev` | Builds and runs the real app inside a private test subreddit on Reddit (`devvit playtest`). |
-| Everyone, before pushing | `npm run check && npm run test:unit` | Type-check, lint and unit tests. |
+| Everyone, before pushing | `npm run check && npm run lint && npm run test:unit && npm run test:server` | Type-check, lint, unit tests and server scenarios (in-memory Redis/Reddit fakes). |
 | Release | `npm run deploy` | Uploads a new private version (**do not** run `npm run launch` during the hackathon). |
 
 Node **24+** is required (see `.nvmrc`).
@@ -56,13 +68,13 @@ src/
     ├── App.tsx           screen router
     ├── hooks/useGame.ts  game state machine
     ├── screens/          Onboarding, Play, Results, Archive
-    ├── components/       PhotoReveal, YearPicker, MapPicker, TryList (placeholders to replace)
+    ├── components/       PhotoReveal, YearPicker (wheels), MapPicker (world map), TryList, Icon
     ├── api/client.ts     typed API calls (real or mock)
     ├── api/mock.ts       in-memory fake server for `dev:client`
     ├── platform/         Devvit SDK stub used only in mock mode
     └── styles/index.css  design tokens + Tailwind
 
-tests/                 unit tests for src/shared (node --test)
+tests/                 unit tests for src/shared, plus tests/server: API scenarios on fakes (node --test)
 devvit.json            app config: entrypoints, menu, forms, triggers, scheduler  (🅰️)
 vite.config.ts         real build (Devvit plugin)                                   (🅰️)
 vite.mock.config.ts    local mock build                                             (🅱️)
