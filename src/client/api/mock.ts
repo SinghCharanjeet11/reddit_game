@@ -21,6 +21,7 @@ import type {
 } from '../../shared/api';
 import { isFinished, isSolved, placeFeedback, sanitizeGuess, scoreDay, shareGrid, yearFeedback } from '../../shared/geo';
 import { MAX_TRIES, YEAR_BUCKET, YEAR_MAX, YEAR_MIN, addDays, puzzleNumber, todayKey } from '../../shared/game';
+import { PHOTO_BANK } from '../../shared/photos';
 
 const LATENCY_MS = 250;
 
@@ -39,69 +40,34 @@ const SAMPLE_PHOTO = `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="
 /** Real photos from public/photos (served by the mock dev server). Add `?sample` to the URL for the drawn stand-in. */
 const USE_SAMPLE = typeof location !== 'undefined' && new URLSearchParams(location.search).has('sample');
 const NEW_PLAYER = typeof location !== 'undefined' && new URLSearchParams(location.search).has('new');
-const TODAY_PHOTO = USE_SAMPLE ? SAMPLE_PHOTO : 'photos/wright-first-flight.webp';
+/**
+ * Same daily order as the real server (src/server/core/puzzles.ts → fromBank): photo N of the
+ * bank on puzzle day N. The real game also lets moderators queue photos first; the mock doesn't.
+ * This file is only loaded by `npm run dev:client`, so the answers never reach the Reddit build.
+ */
+const bankFor = (day: string) => PHOTO_BANK[(Math.max(1, puzzleNumber(day)) - 1) % PHOTO_BANK.length]!;
+const toAnswer = (p: (typeof PHOTO_BANK)[number]): PuzzleAnswer => ({
+  year: p.year,
+  location: p.location,
+  place: p.place,
+  country: p.country,
+  title: p.title,
+  credit: p.credit,
+  sourceUrl: p.sourceUrl,
+});
+const TODAY = bankFor(todayKey());
+const TODAY_PHOTO = USE_SAMPLE ? SAMPLE_PHOTO : TODAY.image;
+const ANSWER: PuzzleAnswer = toAnswer(TODAY);
 
-const ANSWER: PuzzleAnswer = {
-  year: 1903,
-  location: { lat: 36.014, lng: -75.668 },
-  place: 'Kill Devil Hills, near Kitty Hawk, North Carolina',
-  country: 'US',
-  title: 'The first powered, controlled aeroplane flight',
-  credit: 'John T. Daniels · Wikimedia Commons · public domain',
-  sourceUrl: 'https://commons.wikimedia.org/wiki/File:Wright_First_Flight_1903Dec17_(full_restore_115).jpg',
-};
-
-const PAST: { image: string; answer: PuzzleAnswer }[] = [
-  {
-    image: 'photos/stockholm-gamla-stan.webp',
-    answer: {
-      year: 1900,
-      location: { lat: 59.3247, lng: 18.0692 },
-      place: 'Stora Nygatan 21, Gamla stan, Stockholm',
-      country: 'SE',
-      title: "A corner house in Stockholm's old town",
-      credit: 'Larssons Ateljé · Wikimedia Commons · public domain',
-      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Stora_Nygatan_21,_1900.jpg',
-    },
-  },
-  {
-    image: 'photos/sydney-bridge-opening.webp',
-    answer: {
-      year: 1932,
-      location: { lat: -33.8523, lng: 151.2108 },
-      place: 'Sydney Harbour Bridge',
-      country: 'AU',
-      title: 'Crowds walk across the Sydney Harbour Bridge on opening day',
-      credit: 'Hall and Co. · Wikimedia Commons · public domain',
-      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Sydney_Harbour_Bridge_opening_1932_slnsw.jpg',
-    },
-  },
-  {
-    image: 'photos/bombay-victoria-terminus.webp',
-    answer: {
-      year: 1903,
-      location: { lat: 18.9398, lng: 72.8355 },
-      place: 'Victoria Terminus, Bombay (Mumbai)',
-      country: 'IN',
-      title: 'The town hall and Victoria Terminus railway station',
-      credit: 'Kurt Boeck · Wikimedia Commons · public domain',
-      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Kurt_boeck_indien_nepal_116.jpg',
-    },
-  },
-  {
-    image: 'photos/eiffel-construction.webp',
-    answer: {
-      year: 1888,
-      location: { lat: 48.8584, lng: 2.2945 },
-      place: 'Champ de Mars, Paris',
-      country: 'FR',
-      title: 'The Eiffel Tower under construction',
-      credit: 'Louis-Emile Durandelle · Wikimedia Commons · public domain',
-      sourceUrl:
-        'https://commons.wikimedia.org/wiki/File:Louis-Emile_Durandelle,_The_Eiffel_Tower_-_State_of_the_Construction,_1888.jpg',
-    },
-  },
-];
+/** The album: every earlier day since launch, newest first (up to 4). */
+const PAST: { image: string; answer: PuzzleAnswer; day: string }[] = Array.from(
+  { length: Math.min(4, Math.max(0, puzzleNumber(todayKey()) - 1)) },
+  (_, i) => {
+    const day = addDays(todayKey(), -(i + 1));
+    const p = bankFor(day);
+    return { image: p.image, answer: toAnswer(p), day };
+  }
+);
 
 /** Deterministic pseudo-random so the fake crowd looks the same every reload. */
 const rng = (seed: number) => () => {
@@ -141,7 +107,7 @@ const routes: Record<string, (body: unknown) => unknown> = {
     dayKey: todayKey(),
     puzzleNumber: puzzleNumber(todayKey()),
     username: 'mock_player',
-    puzzle: { image: TODAY_PHOTO, focus: USE_SAMPLE ? { x: 0.5, y: 0.52 } : { x: 0.75, y: 0.45 }, teaser: null },
+    puzzle: { image: TODAY_PHOTO, focus: USE_SAMPLE ? { x: 0.5, y: 0.52 } : TODAY.focus, teaser: USE_SAMPLE ? null : TODAY.teaser },
     tries: [...tries],
     summary: isFinished(tries) ? summary() : null,
     // `?new` plays as a first-time player (shows onboarding)
@@ -188,8 +154,8 @@ const routes: Record<string, (body: unknown) => unknown> = {
     type: 'archive',
     // `?empty` shows the empty album
     entries: (typeof location !== 'undefined' && new URLSearchParams(location.search).has('empty') ? [] : PAST).map((p, i) => ({
-      dayKey: addDays(todayKey(), -(i + 1)),
-      puzzleNumber: PAST.length - i,
+      dayKey: p.day,
+      puzzleNumber: puzzleNumber(p.day),
       image: p.image,
       answer: p.answer,
       players: 900 + i * 37,
