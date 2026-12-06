@@ -11,6 +11,8 @@ export const keys = {
   dayPost: (day: DayKey) => `day:post:${day}`,
   /** dayKey → pinned "scores" comment id */
   dayPinnedComment: (day: DayKey) => `day:pinned:${day}`,
+  /** dayKey → what the pinned comment's leaderboard last showed (skip edits when unchanged) */
+  dayPinnedBoard: (day: DayKey) => `day:pinned:board:${day}`,
   /** JSON Puzzle – the full puzzle for a day, frozen once the day starts */
   dayPuzzle: (day: DayKey) => `day:puzzle:${day}`,
 

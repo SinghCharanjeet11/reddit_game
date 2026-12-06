@@ -292,11 +292,20 @@ const YearHistogram = ({ histogram, answer, mine }: { histogram: number[]; answe
 
 const LeaderboardSheet = ({ onClose }: { onClose: () => void }) => {
   const [data, setData] = useState<LeaderboardResponse | null | 'error'>(null);
+  // Live: scores land the moment players finish, so refresh every 20 s while the sheet is open.
   useEffect(() => {
-    api
-      .leaderboard()
-      .then(setData)
-      .catch(() => setData('error'));
+    let alive = true;
+    const load = () =>
+      api
+        .leaderboard()
+        .then((d) => alive && setData(d))
+        .catch(() => alive && setData((prev) => (prev && prev !== 'error' ? prev : 'error')));
+    void load();
+    const timer = setInterval(load, 20_000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
   }, []);
   const meListed = data && data !== 'error' && data.me && data.entries.some((e) => e.username === data.me!.username);
 
@@ -311,6 +320,9 @@ const LeaderboardSheet = ({ onClose }: { onClose: () => void }) => {
         <div className="flex items-center justify-between">
           <h2 className="title inline-flex items-center gap-2 text-xl">
             <Icon name="trophy" className="h-5 w-5 fill-accent text-ink" /> Today’s best
+            <span className="inline-flex items-center gap-1 rounded-full bg-exact/15 px-2 py-0.5 font-sans text-[11px] font-extrabold tracking-wide text-exact uppercase">
+              <span className="h-1.5 w-1.5 rounded-full bg-exact motion-safe:animate-pulse" /> Live
+            </span>
           </h2>
           <button type="button" className="btn-ghost" onClick={onClose} aria-label="Close">
             <Icon name="close" className="h-5 w-5" />

@@ -19,6 +19,7 @@ export const fake = {
   users: {} as Record<string, string>,
   posts: [] as { id: string; title: string }[],
   comments: [] as { id: string; parent: string; text: string; runAs?: string }[],
+  edits: [] as string[],
   stickied: [] as string[],
   flair: [] as { username: string; text: string }[],
   failComments: false,
@@ -29,6 +30,7 @@ export const fake = {
     fake.users = {};
     fake.posts = [];
     fake.comments = [];
+    fake.edits = [];
     fake.stickied = [];
     fake.flair = [];
     fake.failComments = false;
@@ -158,6 +160,18 @@ export const reddit = {
       permalink: `/r/${context.subredditName}/comments/x/_/${id.slice(3)}/`,
       distinguish: async (sticky: boolean) => {
         if (sticky) fake.stickied.push(id);
+      },
+    };
+  },
+  async getCommentById(id: string) {
+    await tick();
+    const found = fake.comments.find((c) => c.id === id);
+    if (!found) throw new Error(`no comment ${id}`);
+    return {
+      id,
+      edit: async ({ text }: { text: string }) => {
+        found.text = text;
+        fake.edits.push(id);
       },
     };
   },

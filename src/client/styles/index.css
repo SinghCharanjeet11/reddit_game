@@ -210,9 +210,21 @@ body {
 }
 
 body {
-  /* a sprinkle of dots, like the paper of an old board game */
-  background-image: radial-gradient(#f3dfb8 1.3px, transparent 1.5px);
-  background-size: 22px 22px;
+  /*
+   * A sunny wash with faint map contours: warm light from the top, a little mint and sky
+   * at the bottom, and hills like on a walking map. Quiet enough that photos stay the star.
+   */
+  background-color: var(--color-paper);
+  background-image:
+    url('./contours.svg'),
+    radial-gradient(60% 45% at 0% 0%, rgb(255 214 120 / 0.55), transparent 70%),
+    radial-gradient(55% 40% at 100% 8%, rgb(255 190 170 / 0.4), transparent 70%),
+    radial-gradient(60% 45% at 0% 100%, rgb(186 232 205 / 0.55), transparent 70%),
+    radial-gradient(55% 45% at 100% 100%, rgb(180 222 242 / 0.55), transparent 70%);
+  background-size: cover, auto, auto, auto, auto;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
 }
 
 /* the parts of the browser we didn't draw still belong to the game */

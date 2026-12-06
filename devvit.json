@@ -54,6 +54,10 @@
       "daily-post": {
         "endpoint": "/internal/scheduler/daily-post",
         "cron": "0 0 * * *"
+      },
+      "leaderboard-hourly": {
+        "endpoint": "/internal/scheduler/leaderboard-hourly",
+        "cron": "5 * * * *"
       }
     }
   },

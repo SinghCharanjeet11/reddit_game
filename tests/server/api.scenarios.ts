@@ -206,6 +206,36 @@ test('leaderboard ties: same points go to fewer tries, then to whoever finished 
   assert.ok(board.json.entries[1].score < MAX_DAILY_SCORE);
 });
 
+test('every hour the pinned comment shows the top players; unchanged hours make no edit; midnight writes the final', async () => {
+  await openPost();
+  const day = '2026-12-09';
+  const pinned = () => fake.comments.find((c) => fake.stickied.includes(c.id))!;
+  assert.ok(!pinned().text.includes('Top'), 'no board before the first hourly run');
+
+  as('t2_sepia', 'sepia_steve');
+  await call('POST', '/api/guess', exact(day));
+  as('t2_bob', 'bob');
+  for (let i = 0; i < MAX_TRIES; i++) await call('POST', '/api/guess', wrong(day));
+
+  at('2026-12-09T11:05:00Z');
+  assert.equal((await call('POST', '/internal/scheduler/leaderboard-hourly')).status, 200);
+  const text = pinned().text;
+  assert.match(text, /Top 5 so far.*11:05 UTC/);
+  assert.ok(text.indexOf('sepia\\_steve') < text.indexOf('bob'), 'best first, underscores escaped');
+  assert.ok(!text.includes('u/'), 'names never ping anyone');
+  assert.equal(fake.edits.length, 1);
+
+  // nothing changed: no Reddit call
+  at('2026-12-09T12:05:00Z');
+  await call('POST', '/internal/scheduler/leaderboard-hourly');
+  assert.equal(fake.edits.length, 1);
+
+  // just after midnight: yesterday's post gets its final standings
+  at('2026-12-10T00:05:00Z');
+  await call('POST', '/internal/scheduler/leaderboard-hourly');
+  assert.match(pinned().text, /Final top 5/);
+});
+
 test('sharing: only after finishing, posted as the player under the pinned comment, once a day', async () => {
   await openPost();
   const pinned = fake.stickied[0];
