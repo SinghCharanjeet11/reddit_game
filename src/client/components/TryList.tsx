@@ -46,13 +46,13 @@ export const TryList = ({ tries }: { tries: TryResult[] }) => (
               <Icon name="check" className="h-3.5 w-3.5" /> found
             </b>
           ) : (
-            <b className="inline-flex items-center gap-1 tabular-nums">
+            <b className="inline-flex items-center gap-1 whitespace-nowrap tabular-nums">
               {km(t.place.distanceKm)}
               {t.place.compass && <CompassArrow dir={t.place.compass} />}
             </b>
           )}
           {t.place.sameCountry && !t.place.found && (
-            <span className="inline-flex items-center gap-0.5 text-[11px]">
+            <span className="inline-flex items-center gap-0.5 text-[11px] whitespace-nowrap">
               <Icon name="check" className="h-3 w-3" /> country
             </span>
           )}
