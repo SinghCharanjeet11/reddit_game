@@ -1,6 +1,7 @@
 /**
  * Inline view shown in the Reddit feed. MUST stay tiny and fast (no heavy deps: no map, no game screens).
- * The shell renders at once; the teaser crop, players today, streak and "Done ✓" fill in from /api/init.
+ * The shell renders at once; the teaser crop, players today and streak fill in from /api/init.
+ * Once you've played, it becomes your result: score, grid, the answer's year and a countdown.
  */
 import './styles/index.css';
 
@@ -11,6 +12,8 @@ import type { InitResponse } from '../shared/api';
 import { GAME_NAME, MAX_TRIES, REVEAL_ZOOM } from '../shared/game';
 import { api } from './api/client';
 import { Icon } from './components/Icon';
+import { useNextPhotoIn } from './components/countdown';
+import { HEAT_DOT } from './components/heat';
 
 /** "Mon, Dec 7": the puzzle's own day (UTC), not the viewer's clock. */
 const dayLabel = (day: string) =>
@@ -34,7 +37,8 @@ export const Splash = () => {
   const zoom = done ? 1 : REVEAL_ZOOM[0];
 
   return (
-    <div className="mx-auto flex h-full max-w-xl items-center gap-3 overflow-hidden p-3 min-[380px]:gap-4 min-[380px]:p-4">
+    <div className="relative mx-auto flex h-full max-w-xl items-center gap-3 overflow-hidden p-3 min-[380px]:gap-4 min-[380px]:p-4">
+      {init && init.stats.streak > 0 && <StreakBadge streak={init.stats.streak} />}
       <button
         type="button"
         aria-label="Open today's photo"
@@ -51,6 +55,11 @@ export const Splash = () => {
               style={{ transform: `scale(${zoom})`, transformOrigin: `${init.puzzle.focus.x * 100}% ${init.puzzle.focus.y * 100}%` }}
             />
           )}
+          {done && (
+            <span className="title absolute bottom-1.5 left-1.5 rotate-[-4deg] rounded-lg border-2 border-ink bg-accent px-1.5 text-lg leading-tight text-ink shadow-[0_2px_0_var(--color-ink)]">
+              {init!.summary!.answer.year}
+            </span>
+          )}
           {!done && (
             <span className="absolute right-1.5 bottom-1.5 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-white">
               <Icon name="search" className="h-3 w-3" />
@@ -62,28 +71,24 @@ export const Splash = () => {
 
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 min-[380px]:gap-2">
         <h1 className="title text-[clamp(1.3rem,7vw,2.25rem)] leading-none whitespace-nowrap">{GAME_NAME}</h1>
-        <p className="text-[13px] leading-snug text-muted min-[380px]:text-sm">
-          {init ? `Photo #${init.puzzleNumber} · ${dayLabel(init.dayKey)}. ` : 'A daily photo. '}Guess the year and drop a pin. {MAX_TRIES} tries.
-        </p>
-
-        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
-          {init && init.playersToday > 0 && (
-            <span className="inline-flex items-center gap-1">
-              <Icon name="users" className="h-3.5 w-3.5" /> {init.playersToday.toLocaleString()} played today
-            </span>
-          )}
-          {init && init.stats.streak > 0 && (
-            <span className="inline-flex items-center gap-1">
-              <Icon name="flame" className="h-3.5 w-3.5 text-cool" /> {init.stats.streak} day streak
-            </span>
-          )}
-        </div>
+        {done ? (
+          <DoneSummary init={init!} />
+        ) : (
+          <>
+            <p className="text-[13px] leading-snug text-muted min-[380px]:text-sm">
+              {init ? `Photo #${init.puzzleNumber} · ${dayLabel(init.dayKey)}. ` : 'A daily photo. '}Guess the year and drop a pin. {MAX_TRIES} tries.
+            </p>
+            {init && init.playersToday > 0 && (
+              <p className="inline-flex items-center gap-1 text-xs text-muted">
+                <Icon name="users" className="h-3.5 w-3.5" /> {init.playersToday.toLocaleString()} played today
+              </p>
+            )}
+          </>
+        )}
 
         <button className="btn-primary mt-1 self-start px-5 py-2.5 whitespace-nowrap" onClick={(e) => requestExpandedMode(e.nativeEvent, 'game')}>
           {done ? (
-            <>
-              <Icon name="check" /> Done · {init!.summary!.score.total} pts
-            </>
+            'See results'
           ) : started ? (
             `Continue · try ${init!.tries.length + 1}/${MAX_TRIES}`
           ) : (
@@ -95,6 +100,45 @@ export const Splash = () => {
         {context.username && <p className="truncate text-[11px] text-muted [@media(max-height:260px)]:hidden">Playing as u/{context.username}</p>}
       </div>
     </div>
+  );
+};
+
+/** Flame and streak count in the card's corner. */
+const StreakBadge = ({ streak }: { streak: number }) => (
+  <span
+    className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-full border-2 border-ink bg-card px-2 py-0.5 text-sm font-black tabular-nums shadow-[0_2px_0_var(--color-ink)]"
+    aria-label={`${streak} day streak`}
+  >
+    <Icon name="flame" filled className="h-4 w-4 text-pop" /> {streak}
+  </span>
+);
+
+/** After playing: how it went, the spoiler-free grid, and when the next photo comes. */
+const DoneSummary = ({ init }: { init: InitResponse }) => {
+  const { summary, tries } = init;
+  const nextIn = useNextPhotoIn();
+  if (!summary) return null;
+  return (
+    <>
+      <p className="text-sm leading-snug">
+        <b>{summary.solved ? `Solved in ${tries.length}/${MAX_TRIES}` : 'Not this time'}</b>
+        <span className="text-muted"> · </span>
+        <b className="tabular-nums">{summary.score.total}</b> <span className="text-muted">pts</span>
+      </p>
+      <div className="flex flex-col gap-0.5" role="img" aria-label="Your tries, coloured by how close they were">
+        {(['year', 'place'] as const).map((row) => (
+          <span key={row} className="flex items-center gap-0.5">
+            <Icon name={row === 'year' ? 'calendar' : 'pin'} className="mr-0.5 h-3.5 w-3.5 text-muted" />
+            {tries.map((t) => (
+              <span key={t.tryNumber} className={`h-3.5 w-3.5 rounded-[3px] ${HEAT_DOT[t[row].heat]}`} />
+            ))}
+          </span>
+        ))}
+      </div>
+      <p className="text-xs text-muted">
+        Next photo in <b className="text-ink tabular-nums">{nextIn}</b>
+      </p>
+    </>
   );
 };
 

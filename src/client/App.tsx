@@ -6,6 +6,7 @@ import { Onboarding } from './screens/Onboarding';
 import { Play } from './screens/Play';
 import { Results } from './screens/Results';
 import { Icon } from './components/Icon';
+import { Loading } from './components/Loading';
 
 export const App = () => {
   const { state, actions } = useGame();
@@ -15,12 +16,7 @@ export const App = () => {
 
   switch (state.phase) {
     case 'loading':
-      return (
-        <Centered>
-          <div className="print h-24 w-32 animate-pulse" />
-          <p className="title text-lg">Developing today's photo…</p>
-        </Centered>
-      );
+      return <Loading init={state.init} />;
     case 'error':
       return (
         <Centered>

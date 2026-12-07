@@ -6,12 +6,14 @@
 import { canRunAsUser, context, navigateTo, showToast } from '@devvit/web/client';
 import { useEffect, useState } from 'react';
 import type { DaySummary, InitResponse, LeaderboardResponse, TryResult } from '../../shared/api';
-import { GAME_NAME, MAX_DAILY_SCORE, MAX_TRIES, MIN_CROWD_FOR_CONFIDENCE, YEAR_BUCKET, YEAR_MAX, YEAR_MIN } from '../../shared/game';
+import { GAME_NAME, MAX_DAILY_SCORE, MAX_TRIES, MIN_CROWD_FOR_CONFIDENCE, YEAR_BUCKET, YEAR_MAX, YEAR_MIN, todayKey } from '../../shared/game';
 import { api } from '../api/client';
 import { MapPicker, type MapMarker } from '../components/MapPicker';
 import { PhotoReveal } from '../components/PhotoReveal';
 import { Icon, type IconName } from '../components/Icon';
 import { TryList } from '../components/TryList';
+import { NewStamps, StreakSheet } from '../components/Passport';
+import { useNextPhotoIn } from '../components/countdown';
 
 type Props = {
   init: InitResponse;
@@ -25,6 +27,7 @@ export const Results = ({ init, tries, summary: first, onOpenArchive }: Props) =
   const [sharing, setSharing] = useState(false);
   const [shared, setShared] = useState<{ url: string | null } | null>(null);
   const [board, setBoard] = useState(false);
+  const [passport, setPassport] = useState(false);
   const { answer, score, crowd, stats } = summary;
   const total = useCountUp(score.total);
 
@@ -57,9 +60,12 @@ export const Results = ({ init, tries, summary: first, onOpenArchive }: Props) =
           <h1 className="title text-lg">
             {GAME_NAME} <span className="text-muted">#{init.puzzleNumber}</span>
           </h1>
-          <span className={`rounded-full px-2.5 py-0.5 text-sm font-bold ${summary.solved ? 'bg-exact/20 text-exact-ink' : 'bg-cold/15 text-cold-ink'}`}>
-            {summary.solved ? `${tries.length}/${MAX_TRIES}` : `X/${MAX_TRIES}`}
-          </span>
+          <div className="flex items-center gap-2">
+            <StreakButton streak={stats.streak} onClick={() => setPassport(true)} />
+            <span className={`rounded-full px-2.5 py-0.5 text-sm font-bold ${summary.solved ? 'bg-exact/20 text-exact-ink' : 'bg-cold/15 text-cold-ink'}`}>
+              {summary.solved ? `${tries.length}/${MAX_TRIES}` : `X/${MAX_TRIES}`}
+            </span>
+          </div>
         </header>
 
         {/* the answer, written on the back of the print */}
@@ -110,6 +116,12 @@ export const Results = ({ init, tries, summary: first, onOpenArchive }: Props) =
           </dl>
           <TryList tries={tries} />
         </section>
+
+        {summary.newStamps.length > 0 && (
+          <div className="animate-fade-up [animation-delay:200ms]">
+            <NewStamps ids={summary.newStamps} onOpen={() => setPassport(true)} />
+          </div>
+        )}
 
         {/* share = the main next step */}
         <section className="flex animate-fade-up flex-col items-center gap-2 [animation-delay:240ms]">
@@ -186,6 +198,7 @@ export const Results = ({ init, tries, summary: first, onOpenArchive }: Props) =
       </div>
 
       {board && <LeaderboardSheet onClose={() => setBoard(false)} />}
+      {passport && <StreakSheet stats={stats} today={todayKey()} onClose={() => setPassport(false)} />}
     </div>
   );
 };
@@ -199,6 +212,18 @@ const askToActAsPlayer = async (event: Event) => {
   showToast('Allow When & Where to act for you, then tap again');
   return false;
 };
+
+/** Flame + streak count; opens the streak and passport sheet. */
+const StreakButton = ({ streak, onClick }: { streak: number; onClick: () => void }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    aria-label={`${streak} day streak. Open your streak and stamps`}
+    className="relative inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-full border-2 border-ink bg-card px-2.5 py-0.5 text-sm font-black tabular-nums shadow-[0_2px_0_var(--color-ink)] before:absolute before:-inset-1.5 before:content-[''] active:translate-y-px active:shadow-none"
+  >
+    <Icon name="flame" filled className="h-4 w-4 text-pop" /> {streak}
+  </button>
+);
 
 const Fact = ({ icon, label, value }: { icon: IconName; label: string; value: string }) => (
   <div className="flex flex-col items-center gap-0.5 px-1 py-2">
@@ -255,22 +280,11 @@ const useCountUp = (target: number, ms = 1100) => {
 };
 
 /** Time left until the next photo (00:00 UTC). */
-const Countdown = () => {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
-  const next = new Date(now);
-  next.setUTCHours(24, 0, 0, 0);
-  const s = Math.max(0, Math.floor((next.getTime() - now) / 1000));
-  const pad = (v: number) => String(v).padStart(2, '0');
-  return (
-    <p className="text-sm text-muted">
-      Next photo in <b className="text-ink tabular-nums">{`${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`}</b>
-    </p>
-  );
-};
+const Countdown = () => (
+  <p className="text-sm text-muted">
+    Next photo in <b className="text-ink tabular-nums">{useNextPhotoIn()}</b>
+  </p>
+);
 
 /**
  * The way back tomorrow: join the subreddit so the next photo lands in the feed.

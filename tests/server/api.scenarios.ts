@@ -325,6 +325,38 @@ test('a new day: new post and photo, yesterday in the archive, streaks follow on
   assert.equal(late.json.summary.stats.streak, 0);
 });
 
+test('stamps: earned once, shown on the day they were earned; the week strip follows the days played', async () => {
+  await openPost();
+  as('t2_alice', 'alice');
+  const before = await call('GET', '/api/init');
+  assert.deepEqual(before.json.stats.stamps, []);
+  assert.deepEqual(before.json.stats.week, [false, false, false, false, false, false, false]);
+
+  const day1 = await call('POST', '/api/guess', exact('2026-12-09'));
+  assert.deepEqual(day1.json.summary.newStamps, ['first-print', 'spot-on', 'bullseye', 'first-try']);
+  assert.equal(day1.json.summary.stats.countries, 1);
+  assert.equal(day1.json.summary.stats.week.at(-1), true);
+  const again = await call('GET', '/api/init');
+  assert.deepEqual(again.json.summary.newStamps, day1.json.summary.newStamps, 'a revisit still shows what that day earned');
+
+  at('2026-12-10T09:00:00Z');
+  await openPost();
+  for (let i = 0; i < 5; i++) await call('POST', '/api/guess', wrong('2026-12-10'));
+  const day2 = await call('GET', '/api/init');
+  assert.deepEqual(day2.json.summary.newStamps, [], 'stamps already held are not earned again');
+  assert.deepEqual(day2.json.stats.week.slice(-2), [true, true]);
+
+  at('2026-12-11T09:00:00Z');
+  await openPost();
+  const day3 = await call('POST', '/api/guess', exact('2026-12-11'));
+  assert.deepEqual(day3.json.summary.newStamps, ['streak-3']);
+  assert.equal(day3.json.summary.stats.stamps.length, 5);
+  assert.equal(day3.json.summary.stats.countries, 2);
+
+  as('t2_bob', 'bob');
+  assert.deepEqual((await call('GET', '/api/init')).json.stats.stamps, [], 'stamps are per player');
+});
+
 test('telemetry trouble never blocks a guess; App.Ready route works', async () => {
   await openPost();
   as('t2_alice', 'alice');

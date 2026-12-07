@@ -41,6 +41,7 @@ import {
   EMPTY_STATS,
   completeDay,
   getPlayerStats,
+  awardStamps,
   getPlayerTries,
   savePlayerTries,
   tryLock,
@@ -95,6 +96,7 @@ const buildSummary = async (
     rank: rank?.rank ?? null,
     crowd: await getCrowdStats(day, percentile),
     grid: shareGrid(tries),
+    newStamps: stats.stamps.filter((s) => s.day === day).map((s) => s.id),
   };
 };
 
@@ -190,6 +192,7 @@ const handleGuess = async (
     const { firstTime, stats } = await completeDay(day, userId, total);
     if (firstTime) {
       await Promise.all([
+        awardStamps(day, userId, next, puzzle.country, stats.streak),
         submitScore(day, username, total, next.length),
         recordFinish(day, total),
         updateFlair(username, stats),

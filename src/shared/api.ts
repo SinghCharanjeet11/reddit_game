@@ -13,6 +13,7 @@
  */
 
 import type { ScoreBreakdown } from './geo';
+import type { StampId } from './stamps';
 
 /** `YYYY-MM-DD` in UTC. One photo per day. */
 export type DayKey = string;
@@ -94,6 +95,12 @@ export type PlayerStats = {
   gamesPlayed: number;
   /** Average daily total. */
   averageScore: number;
+  /** Which of the last 7 days (oldest first, ending today) had a finished photo. */
+  week: boolean[];
+  /** Passport stamps earned, with the day each was earned. */
+  stamps: { id: StampId; day: DayKey }[];
+  /** Different countries the player has found (for the Globetrotter stamp). */
+  countries: number;
 };
 
 /** End-of-day crowd view: where and when everybody guessed on their FIRST try. */
@@ -124,6 +131,8 @@ export type DaySummary = {
   crowd: CrowdStats;
   /** Spoiler-free emoji grid, ready to paste. */
   grid: string;
+  /** Stamps earned by finishing this day (empty most days). */
+  newStamps: StampId[];
 };
 
 // ── GET /api/init ──────────────────────────────────────────────────────────

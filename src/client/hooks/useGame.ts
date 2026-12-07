@@ -1,7 +1,7 @@
 /**
  * The game's state machine. Screens are dumb: they render `state` and call `actions`.
  *
- *   loading → play (up to 5 tries) → results
+ *   loading (init, then the photo) → play (up to 5 tries) → results
  *
  * First-time players go straight to the photo with `coach` on: short hints appear in
  * place as they play. The 3 "how to play" cards are only behind the ? button.
@@ -26,6 +26,21 @@ export type GameState = {
 };
 
 const ONBOARDED_KEY = 'whenandwhere:onboarded';
+
+/** Long enough for the loading screen's "developing" moment to read; skipped if loading was slower. */
+const MIN_LOADING_MS = 1000;
+/** Never hold the game back longer than this for a slow photo. */
+const MAX_PRELOAD_MS = 4000;
+
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, Math.max(0, ms)));
+
+const preload = (src: string) =>
+  new Promise<void>((done) => {
+    const img = new Image();
+    img.onload = img.onerror = () => done();
+    img.src = src;
+    setTimeout(done, MAX_PRELOAD_MS);
+  });
 
 /** Devvit Journeys "App.Ready": tells Reddit the game is interactive (Games tab). Never in mock mode. */
 const reportAppReady = () => {
@@ -67,7 +82,11 @@ export const useGame = () => {
   useEffect(() => {
     const load = async () => {
       try {
+        const opened = performance.now();
         const init = await api.init();
+        // Show the photo developing on the loading screen, and open only once it has arrived.
+        setState((s) => ({ ...s, init }));
+        await Promise.all([preload(init.puzzle.image), wait(MIN_LOADING_MS - (performance.now() - opened))]);
         const firstTime = init.stats.gamesPlayed === 0 && init.tries.length === 0 && !seenOnboarding();
         setState((s) => ({
           ...s,

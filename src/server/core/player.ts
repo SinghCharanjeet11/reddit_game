@@ -2,6 +2,7 @@
 import { redis } from '@devvit/web/server';
 import type { DayKey, PlayerStats, TryResult } from '../../shared/api';
 import { addDays, todayKey } from '../../shared/game';
+import { STAMPS, stampsForDay } from '../../shared/stamps';
 import { keys } from './keys';
 
 export const getPlayerTries = async (day: DayKey, userId: string): Promise<TryResult[]> => {
@@ -19,10 +20,23 @@ export const savePlayerTries = async (day: DayKey, userId: string, tries: TryRes
   await redis.set(keys.playerTries(day, userId), JSON.stringify(tries));
 };
 
-export const EMPTY_STATS: PlayerStats = { streak: 0, bestStreak: 0, gamesPlayed: 0, averageScore: 0 };
+export const EMPTY_STATS: PlayerStats = {
+  streak: 0,
+  bestStreak: 0,
+  gamesPlayed: 0,
+  averageScore: 0,
+  week: [false, false, false, false, false, false, false],
+  stamps: [],
+  countries: 0,
+};
 
 export const getPlayerStats = async (userId: string, today: DayKey = todayKey()): Promise<PlayerStats> => {
-  const raw = await redis.hGetAll(keys.playerStats(userId));
+  const [raw, days, stamps, countries] = await Promise.all([
+    redis.hGetAll(keys.playerStats(userId)),
+    redis.hGetAll(keys.playerDays(userId)),
+    redis.hGetAll(keys.playerStamps(userId)),
+    redis.hGetAll(keys.playerCountries(userId)),
+  ]);
   const gamesPlayed = Number(raw.gamesPlayed ?? 0);
   // A streak is only alive if the last daily photo you finished was today's or yesterday's.
   const alive = raw.lastDay === today || raw.lastDay === addDays(today, -1);
@@ -31,7 +45,28 @@ export const getPlayerStats = async (userId: string, today: DayKey = todayKey())
     bestStreak: Number(raw.bestStreak ?? 0),
     gamesPlayed,
     averageScore: gamesPlayed ? Math.round(Number(raw.totalScore ?? 0) / gamesPlayed) : 0,
+    week: [-6, -5, -4, -3, -2, -1, 0].map((d) => addDays(today, d) in days),
+    stamps: STAMPS.filter((s) => s.id in stamps).map((s) => ({ id: s.id, day: stamps[s.id]! })),
+    countries: Object.keys(countries).length,
   };
+};
+
+/**
+ * Gives the stamps a finished day earns. Call only the first time a day is finished.
+ * Stamps already held keep the day they were first earned.
+ */
+export const awardStamps = async (
+  day: DayKey,
+  userId: string,
+  tries: TryResult[],
+  country: string,
+  streak: number
+) => {
+  const countriesKey = keys.playerCountries(userId);
+  if (tries.some((t) => t.place.found)) await redis.hSetNX(countriesKey, country, day);
+  const countries = Object.keys(await redis.hGetAll(countriesKey)).length;
+  const earned = stampsForDay(tries, countries, streak);
+  for (const id of earned) await redis.hSetNX(keys.playerStamps(userId), id, day);
 };
 
 /**

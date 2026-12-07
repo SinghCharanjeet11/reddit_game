@@ -8,6 +8,7 @@
  * When the server changes a response shape, update this file to match.
  */
 import type {
+  PlayerStats,
   ArchiveResponse,
   CrowdStats,
   DaySummary,
@@ -23,6 +24,7 @@ import type {
 import { isFinished, isSolved, placeFeedback, sanitizeGuess, scoreDay, shareGrid, yearFeedback } from '../../shared/geo';
 import { MAX_TRIES, YEAR_BUCKET, YEAR_MAX, YEAR_MIN, addDays, puzzleNumber, todayKey } from '../../shared/game';
 import { PHOTO_BANK } from '../../shared/photos';
+import { stampsForDay, type StampId } from '../../shared/stamps';
 
 const LATENCY_MS = 250;
 
@@ -87,7 +89,21 @@ const fakeYears = Array.from({ length: Math.floor((YEAR_MAX - YEAR_MIN) / YEAR_B
   Math.round(40 * Math.exp(-(((i - 6) / 2.5) ** 2)) + rand() * 4)
 );
 
-let tries: TryResult[] = [];
+/** `?done` opens on a finished day (3 tries), to preview the results screen and the feed card. */
+const DONE = typeof location !== 'undefined' && new URLSearchParams(location.search).has('done');
+const sampleTry = (n: number, year: number, location: { lat: number; lng: number }, country: string | null): TryResult => ({
+  tryNumber: n,
+  guess: { year, location, country },
+  year: yearFeedback(year, ANSWER.year),
+  place: placeFeedback(location, country, ANSWER.location, ANSWER.country),
+});
+let tries: TryResult[] = DONE
+  ? [
+      sampleTry(1, ANSWER.year + 25, { lat: ANSWER.location.lat + 9, lng: ANSWER.location.lng - 30 }, null),
+      sampleTry(2, ANSWER.year - 4, { lat: ANSWER.location.lat - 2.4, lng: ANSWER.location.lng + 1.5 }, ANSWER.country),
+      sampleTry(3, ANSWER.year, ANSWER.location, ANSWER.country),
+    ]
+  : [];
 let joined = false;
 
 /**
@@ -129,15 +145,55 @@ const crowd = (): CrowdStats => {
   };
 };
 
-const summary = (): DaySummary => ({
-  answer: ANSWER,
-  score: scoreDay(tries),
-  solved: isSolved(tries),
-  stats: { streak: 4, bestStreak: 7, gamesPlayed: 13, averageScore: 131 },
-  rank: standing()?.rank ?? null,
-  crowd: crowd(),
-  grid: shareGrid(tries),
-});
+/** A returning player on a 3-day streak with two stamps (`?new`: nothing yet). Finishing today moves it on. */
+const BEFORE = NEW_PLAYER
+  ? { stamps: [] as StampId[], countries: 0, streak: 0, bestStreak: 0, gamesPlayed: 0, totalScore: 0 }
+  : { stamps: ['first-print', 'spot-on'] as StampId[], countries: 3, streak: 3, bestStreak: 7, gamesPlayed: 12, totalScore: 1536 };
+
+const playerStats = (): PlayerStats => {
+  const day = todayKey();
+  const earlier = (n: number) => addDays(day, -n);
+  const held = BEFORE.stamps.map((id, i) => ({ id, day: earlier(9 - i * 4) }));
+  const week = [false, false, false, false, false, false, false].map((_, i) => !NEW_PLAYER && i >= 3 && i <= 5);
+  if (!isFinished(tries)) {
+    return {
+      streak: BEFORE.streak,
+      bestStreak: BEFORE.bestStreak,
+      gamesPlayed: BEFORE.gamesPlayed,
+      averageScore: BEFORE.gamesPlayed ? Math.round(BEFORE.totalScore / BEFORE.gamesPlayed) : 0,
+      week,
+      stamps: held,
+      countries: BEFORE.countries,
+    };
+  }
+  const streak = BEFORE.streak + 1;
+  const countries = BEFORE.countries + (tries.some((t) => t.place.found) ? 1 : 0);
+  const fresh = stampsForDay(tries, countries, streak).filter((id) => !BEFORE.stamps.includes(id));
+  const gamesPlayed = BEFORE.gamesPlayed + 1;
+  return {
+    streak,
+    bestStreak: Math.max(streak, BEFORE.bestStreak),
+    gamesPlayed,
+    averageScore: Math.round((BEFORE.totalScore + scoreDay(tries).total) / gamesPlayed),
+    week: week.map((v, i) => v || i === 6),
+    stamps: [...held, ...fresh.map((id) => ({ id, day }))],
+    countries,
+  };
+};
+
+const summary = (): DaySummary => {
+  const stats = playerStats();
+  return {
+    answer: ANSWER,
+    score: scoreDay(tries),
+    solved: isSolved(tries),
+    stats,
+    rank: standing()?.rank ?? null,
+    crowd: crowd(),
+    grid: shareGrid(tries),
+    newStamps: stats.stamps.filter((s) => s.day === todayKey()).map((s) => s.id),
+  };
+};
 
 const routes: Record<string, (body: unknown) => unknown> = {
   'GET /api/init': (): InitResponse => ({
@@ -149,10 +205,8 @@ const routes: Record<string, (body: unknown) => unknown> = {
     puzzle: { image: TODAY_PHOTO, focus: USE_SAMPLE ? { x: 0.5, y: 0.52 } : TODAY.focus, teaser: USE_SAMPLE ? null : TODAY.teaser },
     tries: [...tries],
     summary: isFinished(tries) ? summary() : null,
-    // `?new` plays as a first-time player (shows onboarding)
-    stats: NEW_PLAYER
-      ? { streak: 0, bestStreak: 0, gamesPlayed: 0, averageScore: 0 }
-      : { streak: 3, bestStreak: 7, gamesPlayed: 12, averageScore: 128 },
+    // `?new` plays as a first-time player (shows the hints)
+    stats: playerStats(),
     playersToday: 1284,
     joined,
   }),

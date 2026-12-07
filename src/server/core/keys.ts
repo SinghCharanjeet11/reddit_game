@@ -33,6 +33,10 @@ export const keys = {
   playerLock: (day: DayKey, userId: string) => `player:lock:${day}:${userId}`,
   /** counter (one share per day); `${key}:url` holds the comment link */
   playerShare: (day: DayKey, userId: string) => `player:share:${day}:${userId}`,
+  /** hash: stampId → dayKey it was earned */
+  playerStamps: (userId: string) => `player:stamps:${userId}`,
+  /** hash: country code → dayKey the player first found a place there */
+  playerCountries: (userId: string) => `player:countries:${userId}`,
   /** "1" once the player joined the subreddit from the game */
   playerJoined: (userId: string) => `player:joined:${userId}`,
   /** Devvit Journeys id for this player's run at a day (expires after 2 days). */
