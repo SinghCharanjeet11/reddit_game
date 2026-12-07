@@ -8,3 +8,6 @@ dist
 # local-only files (not shared through git)
 TEAM_DISTRIBUTION.md
 .playwright-mcp/
+
+# launch video (large files)
+brag-output*/

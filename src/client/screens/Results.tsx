@@ -3,7 +3,7 @@
  * guessed (pins + years), and one clear next step: share the grid in the comments.
  * Secondary: the leaderboard and the photo album.
  */
-import { context, navigateTo, showToast } from '@devvit/web/client';
+import { canRunAsUser, context, navigateTo, showToast } from '@devvit/web/client';
 import { useEffect, useState } from 'react';
 import type { DaySummary, InitResponse, LeaderboardResponse, TryResult } from '../../shared/api';
 import { GAME_NAME, MAX_DAILY_SCORE, MAX_TRIES, MIN_CROWD_FOR_CONFIDENCE, YEAR_BUCKET, YEAR_MAX, YEAR_MIN } from '../../shared/game';
@@ -28,9 +28,10 @@ export const Results = ({ init, tries, summary: first, onOpenArchive }: Props) =
   const { answer, score, crowd, stats } = summary;
   const total = useCountUp(score.total);
 
-  const share = async () => {
+  const share = async (event: Event) => {
     setSharing(true);
     try {
+      if (!(await askToActAsPlayer(event))) return;
       const res = await api.share();
       setShared({ url: res.commentUrl });
       showToast('Shared to the comments!');
@@ -125,7 +126,7 @@ export const Results = ({ init, tries, summary: first, onOpenArchive }: Props) =
               )}
             </div>
           ) : (
-            <button className="btn-primary w-full" disabled={sharing} onClick={() => void share()}>
+            <button className="btn-primary w-full" disabled={sharing} onClick={(e) => void share(e.nativeEvent)}>
               {sharing ? (
                 'Posting…'
               ) : (
@@ -187,6 +188,16 @@ export const Results = ({ init, tries, summary: first, onOpenArchive }: Props) =
       {board && <LeaderboardSheet onClose={() => setBoard(false)} />}
     </div>
   );
+};
+
+/**
+ * Sharing and joining run as the player, so Reddit needs their consent first. This shows Reddit's
+ * own prompt the first time (and again when the app asks for something new). Must run on the tap.
+ */
+const askToActAsPlayer = async (event: Event) => {
+  if (await canRunAsUser(event)) return true;
+  showToast('Allow When & Where to act for you, then tap again');
+  return false;
 };
 
 const Fact = ({ icon, label, value }: { icon: IconName; label: string; value: string }) => (
@@ -270,9 +281,10 @@ const JoinPrompt = ({ joined: already }: { joined: boolean }) => {
   const [busy, setBusy] = useState(false);
   const sub = context.subredditName;
 
-  const join = async () => {
+  const join = async (event: Event) => {
     setBusy(true);
     try {
+      if (!(await askToActAsPlayer(event))) return;
       await api.subscribe();
       setJoined(true);
       showToast(sub ? `Joined r/${sub}` : 'Joined!');
@@ -297,7 +309,7 @@ const JoinPrompt = ({ joined: already }: { joined: boolean }) => {
         <b className="[overflow-wrap:anywhere]">{sub ? `r/${sub}` : 'Join us'}</b>
         <span className="text-muted">A new photo in your feed every day</span>
       </p>
-      <button type="button" className="btn-secondary min-h-10 shrink-0 px-4 py-1.5 text-sm" disabled={busy} onClick={() => void join()}>
+      <button type="button" className="btn-secondary min-h-10 shrink-0 px-4 py-1.5 text-sm" disabled={busy} onClick={(e) => void join(e.nativeEvent)}>
         {busy ? 'Joining…' : 'Join'}
       </button>
     </div>

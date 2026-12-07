@@ -36,3 +36,6 @@ export const exitExpandedMode = () => {
 };
 
 export const getWebViewMode = () => 'expanded' as const;
+
+/** Locally there is no consent prompt: acting as the player is always allowed. */
+export const canRunAsUser = async (_event: Event) => true;
