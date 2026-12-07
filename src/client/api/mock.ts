@@ -90,14 +90,51 @@ const fakeYears = Array.from({ length: Math.floor((YEAR_MAX - YEAR_MIN) / YEAR_B
 let tries: TryResult[] = [];
 let joined = false;
 
-const crowd = (): CrowdStats => ({ players: 1284, pins: fakePins, yearHistogram: fakeYears, averageScore: 117, percentile: 72 });
+/**
+ * One fake field of players who already finished today. The player's real score is ranked
+ * against it, so the rank, "beat %" and the leaderboard always agree (like the real server).
+ * Ties go to whoever finished first, i.e. the fake players.
+ */
+const RIVALS = [
+  { username: 'timewarp', score: 238 },
+  { username: 'old_maps', score: 219 },
+  { username: 'sepia_steve', score: 200 },
+  { username: 'pinpoint', score: 181 },
+  { username: 'atlas_amy', score: 176 },
+];
+const scoreRand = rng(7);
+const FIELD: number[] = [
+  ...RIVALS.map((r) => r.score),
+  ...Array.from({ length: 1283 - RIVALS.length }, () => Math.round(Math.min(170, 30 + scoreRand() * 120 + scoreRand() * 25))),
+];
+const ME = 'mock_player';
+
+/** Where the player stands once finished: rank among everyone, and the share of players beaten. */
+const standing = () => {
+  if (!isFinished(tries)) return null;
+  const mine = scoreDay(tries).total;
+  const rank = 1 + FIELD.filter((s) => s >= mine).length;
+  const total = FIELD.length + 1;
+  return { rank, score: mine, percentile: Math.round((100 * (total - rank)) / (total - 1)), total };
+};
+
+const crowd = (): CrowdStats => {
+  const me = standing();
+  return {
+    players: me?.total ?? FIELD.length,
+    pins: fakePins,
+    yearHistogram: fakeYears,
+    averageScore: Math.round(FIELD.reduce((a, b) => a + b, 0) / FIELD.length),
+    percentile: me?.percentile ?? null,
+  };
+};
 
 const summary = (): DaySummary => ({
   answer: ANSWER,
   score: scoreDay(tries),
   solved: isSolved(tries),
   stats: { streak: 4, bestStreak: 7, gamesPlayed: 13, averageScore: 131 },
-  rank: 42,
+  rank: standing()?.rank ?? null,
   crowd: crowd(),
   grid: shareGrid(tries),
 });
@@ -108,7 +145,7 @@ const routes: Record<string, (body: unknown) => unknown> = {
     postId: 't3_mock',
     dayKey: todayKey(),
     puzzleNumber: puzzleNumber(todayKey()),
-    username: 'mock_player',
+    username: ME,
     puzzle: { image: TODAY_PHOTO, focus: USE_SAMPLE ? { x: 0.5, y: 0.52 } : TODAY.focus, teaser: USE_SAMPLE ? null : TODAY.teaser },
     tries: [...tries],
     summary: isFinished(tries) ? summary() : null,
@@ -147,16 +184,17 @@ const routes: Record<string, (body: unknown) => unknown> = {
     return { type: 'subscribe', joined: true };
   },
 
-  'GET /api/leaderboard': (): LeaderboardResponse => ({
-    type: 'leaderboard',
-    dayKey: todayKey(),
-    entries: ['timewarp', 'old_maps', 'sepia_steve', 'pinpoint', 'mock_player'].map((u, i) => ({
-      rank: i + 1,
-      username: u,
-      score: 238 - i * 19,
-    })),
-    me: { rank: 5, username: 'mock_player', score: 162 },
-  }),
+  'GET /api/leaderboard': (): LeaderboardResponse => {
+    const me = standing();
+    const board = [...RIVALS];
+    if (me) board.splice(me.rank - 1, 0, { username: ME, score: me.score }); // a no-op past the top 5
+    return {
+      type: 'leaderboard',
+      dayKey: todayKey(),
+      entries: board.slice(0, 5).map((e, i) => ({ rank: i + 1, ...e })),
+      me: me ? { rank: me.rank, username: ME, score: me.score } : null,
+    };
+  },
 
   'GET /api/archive': (): ArchiveResponse => ({
     type: 'archive',
