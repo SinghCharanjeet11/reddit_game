@@ -1,117 +1,43 @@
 # When & Where
 
-A daily photo game for Reddit, built on [Devvit Web](https://developers.reddit.com/docs).
+**One old photo a day. When was it taken, and where?**
 
-Every day there's **one historical photo**. Guess **the year** it was taken and **drop a pin** where it was taken.
-You get **5 tries**. After each one you learn:
+When & Where is a daily guessing game that lives in a subreddit. Each day a new post brings one historical photograph. You spin in a year, drop a pin on a world map, and have five tries to get both.
 
-- **Year:** earlier or later, and how close (red 25+ years · orange 10–25 · yellow within 10 · green within 2 · exact)
-- **Place:** how many km away, an arrow pointing the way, and whether you picked the right country. Within 150 km counts as found; points slide smoothly with distance.
+## How to play
 
-The twist: you start on a **tight crop** of the photo, and it **zooms out** after every wrong try.
-At the end you see where the whole subreddit guessed, and can share a spoiler-free grid in the comments.
+1. Open today's post and tap **Play**. You start zoomed in on a small detail of the photo.
+2. Pick a **year** with the wheels (century, decade, year).
+3. Drop a **pin** on the map where you think it was taken.
+4. Read your clues and try again:
+   - **Year:** earlier or later, coloured by how close you are (red, orange, yellow, green, then exact).
+   - **Place:** how many km away, an arrow pointing the right way, and a tick when you have the right country. A pin within 150 km counts as found.
+5. Every miss zooms the photo out a little, so each try shows more.
 
-![Playing, the map, the answer, the leaderboard and the album](docs/screens.webp)
+Find both the year and the place, or use all five tries, and the full photo is revealed with its story and credit.
 
-### What's in it
+New players don't get a rulebook. The game opens on the photo and shows one short hint at each step. The full "how to play" is behind the **?** button.
 
-- **No rulebook up front:** a first-time player lands straight on the photo, with one short hint at each step (the year, the map, then how to read the clues). The 3 "how to play" cards sit behind the **?** button.
-- **Year wheels** like a phone's timer (century · decade · year). Years the clues have ruled out are dimmed, and the wheels move into the open range after each try.
-- **A cartoon world map** (d3-geo + world-atlas): tap to pin, pinch or use +/- to zoom; country names appear as you zoom in; earlier pins show arrows pointing the way.
-- **A cheerful look:** Fredoka + Nunito, sunny colours, press-down buttons, confetti when you win.
-- **The crowd:** everyone's first pins on a map and a histogram of year guesses, revealed only after you finish.
-- **Streaks, flair and a daily leaderboard** (ties go to fewer tries, then to whoever finished first; rank and crowd stats refresh while you look); a photo album of past days.
-- **Sharing:** one tap posts your grid as a reply under the pinned comment, as you (only when you tap it).
-- **Come back tomorrow:** the end screen counts down to the next photo and offers a one-tap **Join** for the subreddit, so the next photo lands in your feed (as you, only when you tap it).
-- **For moderators:** a new post every day at 00:00 UTC, and a form to queue your own photo (upload or path, credit, source link).
-- **Devvit Journeys** analytics: one journey per player per day, ending with win/score.
+## Scoring
 
----
+Up to **100 points for the year** and **100 for the place**, from your best try. Points fall away smoothly: nothing for a year 40 or more off, or a pin 6,000 km or more away. A pin within 150 km scores full marks. Get both with tries to spare and you earn **10 bonus points per spare try**, so a perfect first-try day is worth 240.
 
-## Quick start
+## Played together, on Reddit
 
-```bash
-npm install
-```
+- **The crowd:** after you finish, see where everyone dropped their first pin and which decades they guessed. Before that it's hidden, so nobody's guess is spoiled.
+- **Comments:** one tap posts your spoiler-free result grid as a reply under the day's pinned comment, so the discussion collects in one thread. It only posts when you tap it.
+- **Leaderboard:** a live top 5 in the game, and an hourly top 5 in the pinned comment. Ties go to fewer tries, then to whoever finished first.
+- **Streaks and flair:** play daily to grow your streak. Your user flair shows your level (Tourist, Explorer or Time Traveller, from your average score) and your streak.
+- **Come back tomorrow:** the end screen counts down to the next photo and offers a one-tap **Join** for the subreddit, so tomorrow's photo lands in your feed.
+- **Photo album:** every past day's photo, answer and how the crowd did.
+- **For moderators:** a new post appears every day at 00:00 UTC on its own. Mods can queue their own photo (upload, credit and source link) from the subreddit menu, and it is used before the built-in set.
 
-| Who | Command | What it does |
-|---|---|---|
-| Client work | `npm run dev:client` | Opens `http://localhost:5173/game.html` with a **mock server**. No Reddit login needed. Add `?new` (first visit), `?sample` (finished day) or `?empty` (empty album). |
-| Server / full app | `npm run login` then `npm run dev` | Builds and runs the real app inside a private test subreddit on Reddit (`devvit playtest`). |
-| Everyone, before pushing | `npm run check && npm run lint && npm run test:unit && npm run test:server` | Type-check, lint, unit tests and server scenarios (in-memory Redis/Reddit fakes). |
-| Release | `npm run deploy` | Uploads a new private version (**do not** run `npm run launch` during the hackathon). |
+## The photos
 
-Node **24+** is required (see `.nvmrc`).
+The built-in set has 35 photographs from 1862 to 2011, taken in 18 countries on six continents. They range from famous landmarks to ordinary streets. Every one is **public domain or openly licensed** (CC BY), with the year and place checked against the archive record. The credit and a link to the source are shown with the answer.
 
----
+Today's answer never leaves the server until you have finished.
 
-## Project layout & ownership
+## Built with
 
-```
-src/
-├── shared/            🤝 SHARED – the contract between client and server
-│   ├── api.ts            request/response types + ROUTES (change together only)
-│   ├── geo.ts            distance, direction, year/place feedback, scoring, share grid
-│   └── game.ts           constants (MAX_TRIES, REVEAL_ZOOM, YEAR_MIN…), date helpers
-│
-├── server/            🅰️ MEMBER A – runs on Reddit's servers (Hono + Redis)
-│   ├── index.ts          mounts all routes
-│   ├── routes/
-│   │   ├── api.ts        /api/* endpoints used by the game
-│   │   ├── scheduler.ts  daily post at 00:00 UTC (cron in devvit.json)
-│   │   ├── menu.ts       moderator menu actions
-│   │   ├── forms.ts      moderator forms
-│   │   └── triggers.ts   on-install
-│   ├── core/             game logic: puzzles, crowd, player, leaderboard, post, comments, flair, keys
-│   └── data/photos.ts    built-in daily photo puzzles (images live in public/photos/)
-│
-└── client/            🅱️ MEMBER B – runs in the post's webview (React + Tailwind)
-    ├── splash.html/tsx   inline feed view (keep tiny & fast)
-    ├── game.html/tsx     expanded game view entry
-    ├── App.tsx           screen router
-    ├── hooks/useGame.ts  game state machine
-    ├── screens/          Onboarding, Play, Results, Archive
-    ├── components/       PhotoReveal, YearPicker (wheels), MapPicker (world map), TryList, Icon
-    ├── api/client.ts     typed API calls (real or mock)
-    ├── api/mock.ts       in-memory fake server for `dev:client`
-    ├── platform/         Devvit SDK stub used only in mock mode
-    └── styles/index.css  design tokens + Tailwind
-
-tests/                 unit tests for src/shared, plus tests/server: API scenarios on fakes (node --test)
-devvit.json            app config: entrypoints, menu, forms, triggers, scheduler  (🅰️)
-vite.config.ts         real build (Devvit plugin)                                   (🅰️)
-vite.mock.config.ts    local mock build                                             (🅱️)
-```
-
-### Ground rules
-
-1. **Stay in your folder.** 🅰️ edits `src/server/**` + `devvit.json`; 🅱️ edits `src/client/**`.
-2. **`src/shared/api.ts` is the contract.** Agree first, change it in its own commit
-   (`contract: add X to InitResponse`), then both sides update. When the server
-   changes a response, update `src/client/api/mock.ts` to match.
-3. **Branches:** `server/<feature>` and `client/<feature>` → pull request into `main`.
-   Keep PRs small; merge often (at least twice a day).
-4. **`main` must always build:** run `npm run check && npm run test:unit` before pushing.
-5. Look for `TODO(Member A)` / `TODO(Member B)` comments: they mark each person's open work.
-
----
-
-## How a day works
-
-```
-00:00 UTC  scheduler → createDailyPost() → freezes today's photo, creates post + pinned comment
-player     GET  /api/init     → photo (no answer!), tries so far, streak, players today
-           POST /api/guess    → { year, location, country } → feedback; when the day ends
-                                (found both, or 5 tries used) it also returns the answer,
-                                score, crowd map and share grid
-           POST /api/share    → reply under the pinned comment with the emoji grid
-           GET  /api/archive  → past days' photos and answers (never today's)
-```
-
-The server never sends today's answer before the player is done. Redis keys are all defined in `src/server/core/keys.ts`.
-
-## Photos
-
-Only **public-domain or openly licensed** photos (Library of Congress, Wikimedia Commons,
-national archives, Flickr Commons). Every photo needs its credit and an archive link that
-confirms the year and place. See the rules at the top of `src/server/data/photos.ts`.
+[Devvit Web](https://developers.reddit.com/docs): React, Tailwind and a hand-drawn world map (d3-geo, world-atlas) in the post; Hono and Redis on Reddit's servers; the scheduler, comments, flair and subscribe APIs.
