@@ -16,6 +16,7 @@ import {
   type InitResponse,
   type LeaderboardResponse,
   type ShareResponse,
+  type SubscribeResponse,
   type TryResult,
 } from '../../shared/api';
 import {
@@ -102,10 +103,11 @@ api.get(path(ROUTES.init), async (c) => {
   if (!postId) return fail(c, 'postId missing from context');
 
   const day = await getDayForPost(postId);
-  const [puzzle, username, playersToday] = await Promise.all([
+  const [puzzle, username, playersToday, joined] = await Promise.all([
     getPuzzleForDay(day),
     reddit.getCurrentUsername(),
     getPlayersToday(day),
+    userId ? redis.get(keys.playerJoined(userId)) : undefined,
   ]);
   const tries = userId ? await getPlayerTries(day, userId) : [];
   const stats = userId ? await getPlayerStats(userId) : EMPTY_STATS;
@@ -125,6 +127,7 @@ api.get(path(ROUTES.init), async (c) => {
     summary,
     stats,
     playersToday,
+    joined: joined === '1',
   });
 });
 
@@ -242,6 +245,20 @@ api.post(path(ROUTES.share), async (c) => {
     await redis.del(shareKey); // let them try again
     console.error('share failed', err);
     return fail(c, 'Could not share right now', 500);
+  }
+});
+
+// Join the subreddit, so tomorrow's photo shows up in the player's feed.
+api.post(path(ROUTES.subscribe), async (c) => {
+  const { userId } = context;
+  if (!userId) return fail(c, 'Log in to join', 401);
+  try {
+    await reddit.subscribeToCurrentSubreddit(); // a no-op if already subscribed
+    await redis.set(keys.playerJoined(userId), '1');
+    return c.json<SubscribeResponse>({ type: 'subscribe', joined: true });
+  } catch (err) {
+    console.error('subscribe failed', err);
+    return fail(c, 'Could not join right now', 500);
   }
 });
 

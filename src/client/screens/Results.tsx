@@ -3,7 +3,7 @@
  * guessed (pins + years), and one clear next step: share the grid in the comments.
  * Secondary: the leaderboard and the photo album.
  */
-import { navigateTo, showToast } from '@devvit/web/client';
+import { context, navigateTo, showToast } from '@devvit/web/client';
 import { useEffect, useState } from 'react';
 import type { DaySummary, InitResponse, LeaderboardResponse, TryResult } from '../../shared/api';
 import { GAME_NAME, MAX_DAILY_SCORE, MAX_TRIES, MIN_CROWD_FOR_CONFIDENCE, YEAR_BUCKET, YEAR_MAX, YEAR_MIN } from '../../shared/game';
@@ -56,7 +56,7 @@ export const Results = ({ init, tries, summary: first, onOpenArchive }: Props) =
           <h1 className="title text-lg">
             {GAME_NAME} <span className="text-muted">#{init.puzzleNumber}</span>
           </h1>
-          <span className={`rounded-full px-2.5 py-0.5 text-sm font-bold ${summary.solved ? 'bg-exact/20 text-exact' : 'bg-cold/15 text-cold'}`}>
+          <span className={`rounded-full px-2.5 py-0.5 text-sm font-bold ${summary.solved ? 'bg-exact/20 text-exact-ink' : 'bg-cold/15 text-cold-ink'}`}>
             {summary.solved ? `${tries.length}/${MAX_TRIES}` : `X/${MAX_TRIES}`}
           </span>
         </header>
@@ -115,7 +115,7 @@ export const Results = ({ init, tries, summary: first, onOpenArchive }: Props) =
           <pre className="rounded-lg bg-card px-4 py-2 font-sans text-xl leading-snug shadow-sm">{summary.grid}</pre>
           {shared ? (
             <div className="flex flex-col items-center gap-1">
-              <p className="inline-flex items-center gap-1 text-sm font-semibold text-exact">
+              <p className="inline-flex items-center gap-1 text-sm font-semibold text-exact-ink">
                 <Icon name="check" /> Your grid is in the comments
               </p>
               {shared.url && (
@@ -136,6 +136,7 @@ export const Results = ({ init, tries, summary: first, onOpenArchive }: Props) =
             </button>
           )}
           <Countdown />
+          <JoinPrompt joined={init.joined} />
         </section>
 
         {/* the crowd */}
@@ -260,6 +261,49 @@ const Countdown = () => {
   );
 };
 
+/**
+ * The way back tomorrow: join the subreddit so the next photo lands in the feed.
+ * Only on an explicit tap, never bundled with sharing.
+ */
+const JoinPrompt = ({ joined: already }: { joined: boolean }) => {
+  const [joined, setJoined] = useState(already);
+  const [busy, setBusy] = useState(false);
+  const sub = context.subredditName;
+
+  const join = async () => {
+    setBusy(true);
+    try {
+      await api.subscribe();
+      setJoined(true);
+      showToast(sub ? `Joined r/${sub}` : 'Joined!');
+    } catch {
+      showToast('Could not join right now');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (joined) {
+    return (
+      <p className="inline-flex items-center gap-1 text-sm text-muted">
+        <Icon name="bell" className="h-4 w-4" /> Tomorrow's photo will be in your feed
+      </p>
+    );
+  }
+  return (
+    <div className="flex w-full items-center gap-3 rounded-2xl border-2 border-dashed border-line px-3 py-2.5">
+      <Icon name="bell" className="h-5 w-5 shrink-0 text-grape" />
+      <p className="flex min-w-0 flex-1 flex-col text-sm leading-snug">
+        <b className="[overflow-wrap:anywhere]">{sub ? `r/${sub}` : 'Join us'}</b>
+        <span className="text-muted">A new photo in your feed every day</span>
+      </p>
+      <button type="button" className="btn-secondary min-h-10 shrink-0 px-4 py-1.5 text-sm" disabled={busy} onClick={() => void join()}>
+        {busy ? 'Joining…' : 'Join'}
+      </button>
+    </div>
+  );
+};
+
 const YearHistogram = ({ histogram, answer, mine }: { histogram: number[]; answer: number; mine: number | null }) => {
   const max = Math.max(1, ...histogram);
   const bucketOf = (y: number) => Math.floor((y - YEAR_MIN) / YEAR_BUCKET);
@@ -320,7 +364,7 @@ const LeaderboardSheet = ({ onClose }: { onClose: () => void }) => {
         <div className="flex items-center justify-between">
           <h2 className="title inline-flex items-center gap-2 text-xl">
             <Icon name="trophy" className="h-5 w-5 fill-accent text-ink" /> Today’s best
-            <span className="inline-flex items-center gap-1 rounded-full bg-exact/15 px-2 py-0.5 font-sans text-[11px] font-extrabold tracking-wide text-exact uppercase">
+            <span className="inline-flex items-center gap-1 rounded-full bg-exact/15 px-2 py-0.5 font-sans text-[11px] font-extrabold tracking-wide text-exact-ink uppercase">
               <span className="h-1.5 w-1.5 rounded-full bg-exact motion-safe:animate-pulse" /> Live
             </span>
           </h2>

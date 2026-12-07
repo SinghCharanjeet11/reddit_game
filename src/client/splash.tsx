@@ -12,6 +12,10 @@ import { GAME_NAME, MAX_TRIES, REVEAL_ZOOM } from '../shared/game';
 import { api } from './api/client';
 import { Icon } from './components/Icon';
 
+/** "Mon, Dec 7": the puzzle's own day (UTC), not the viewer's clock. */
+const dayLabel = (day: string) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+
 export const Splash = () => {
   const [init, setInit] = useState<InitResponse | null>(null);
   const [imgReady, setImgReady] = useState(false);
@@ -59,7 +63,7 @@ export const Splash = () => {
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 min-[380px]:gap-2">
         <h1 className="title text-[clamp(1.3rem,7vw,2.25rem)] leading-none whitespace-nowrap">{GAME_NAME}</h1>
         <p className="text-[13px] leading-snug text-muted min-[380px]:text-sm">
-          {init ? `Daily photo #${init.puzzleNumber}. ` : 'A daily photo. '}Guess the year and drop a pin. {MAX_TRIES} tries.
+          {init ? `Photo #${init.puzzleNumber} · ${dayLabel(init.dayKey)}. ` : 'A daily photo. '}Guess the year and drop a pin. {MAX_TRIES} tries.
         </p>
 
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">

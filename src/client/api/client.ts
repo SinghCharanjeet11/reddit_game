@@ -14,6 +14,7 @@ import {
   type InitResponse,
   type LeaderboardResponse,
   type ShareResponse,
+  type SubscribeResponse,
 } from '../../shared/api';
 // The mock is loaded lazily, so it never ends up in the Reddit build.
 const mock = async () => (await import('./mock')).mockServer;
@@ -42,6 +43,7 @@ export const api = {
   init: () => get<InitResponse>(ROUTES.init),
   guess: (body: GuessRequest) => post<GuessResponse>(ROUTES.guess, body),
   share: () => post<ShareResponse>(ROUTES.share),
+  subscribe: () => post<SubscribeResponse>(ROUTES.subscribe),
   leaderboard: () => get<LeaderboardResponse>(ROUTES.leaderboard),
   archive: () => get<ArchiveResponse>(ROUTES.archive),
 };

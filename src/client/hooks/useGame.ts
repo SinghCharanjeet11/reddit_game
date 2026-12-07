@@ -1,7 +1,10 @@
 /**
  * The game's state machine. Screens are dumb: they render `state` and call `actions`.
  *
- *   loading → (onboarding) → play (up to 5 tries) → results
+ *   loading → play (up to 5 tries) → results
+ *
+ * First-time players go straight to the photo with `coach` on: short hints appear in
+ * place as they play. The 3 "how to play" cards are only behind the ? button.
  *
  * OWNER: Member B.
  */
@@ -18,6 +21,8 @@ export type GameState = {
   summary: DaySummary | null;
   error: string | null;
   busy: boolean;
+  /** Show the in-game hints (first game only). */
+  coach: boolean;
 };
 
 const ONBOARDED_KEY = 'whenandwhere:onboarded';
@@ -40,6 +45,14 @@ const seenOnboarding = () => {
   }
 };
 
+const markOnboarded = () => {
+  try {
+    localStorage.setItem(ONBOARDED_KEY, '1');
+  } catch {
+    // storage can be blocked in webviews; the hints just show again next time
+  }
+};
+
 export const useGame = () => {
   const [state, setState] = useState<GameState>({
     phase: 'loading',
@@ -48,6 +61,7 @@ export const useGame = () => {
     summary: null,
     error: null,
     busy: false,
+    coach: false,
   });
 
   useEffect(() => {
@@ -60,7 +74,8 @@ export const useGame = () => {
           init,
           tries: init.tries,
           summary: init.summary,
-          phase: init.summary ? 'results' : firstTime ? 'onboarding' : 'play',
+          phase: init.summary ? 'results' : 'play',
+          coach: firstTime,
         }));
         reportAppReady();
       } catch (err) {
@@ -71,11 +86,6 @@ export const useGame = () => {
   }, []);
 
   const finishOnboarding = useCallback(() => {
-    try {
-      localStorage.setItem(ONBOARDED_KEY, '1');
-    } catch {
-      // storage can be blocked in webviews; onboarding just shows again next time
-    }
     setState((s) => ({ ...s, phase: s.summary ? 'results' : 'play' }));
   }, []);
 
@@ -92,8 +102,13 @@ export const useGame = () => {
     }
   }, []);
 
+  const dismissCoach = useCallback(() => {
+    markOnboarded();
+    setState((s) => ({ ...s, coach: false }));
+  }, []);
+
   /** Called by the Play screen after it has shown the last try's feedback. */
   const showResults = useCallback(() => setState((s) => (s.summary ? { ...s, phase: 'results' } : s)), []);
 
-  return { state, actions: { finishOnboarding, showHelp, submitGuess, showResults } } as const;
+  return { state, actions: { finishOnboarding, showHelp, submitGuess, showResults, dismissCoach } } as const;
 };

@@ -142,6 +142,8 @@ export type InitResponse = {
   stats: PlayerStats;
   /** How many people have played today (for the splash). */
   playersToday: number;
+  /** True once the player tapped "Join" (we can't read Reddit's own subscription list as the user). */
+  joined: boolean;
 };
 
 // ── POST /api/guess ────────────────────────────────────────────────────────
@@ -159,6 +161,10 @@ export type GuessResponse = {
 // ── POST /api/share ────────────────────────────────────────────────────────
 /** Posts the player's emoji grid as a reply under the app's pinned comment. */
 export type ShareResponse = { type: 'share'; commentUrl: string | null };
+
+// ── POST /api/subscribe ────────────────────────────────────────────────────
+/** Subscribes the player to the subreddit (runs as the user, on an explicit tap only). */
+export type SubscribeResponse = { type: 'subscribe'; joined: true };
 
 // ── GET /api/leaderboard ───────────────────────────────────────────────────
 export type LeaderboardResponse = {
@@ -189,6 +195,7 @@ export const ROUTES = {
   init: '/api/init',
   guess: '/api/guess',
   share: '/api/share',
+  subscribe: '/api/subscribe',
   leaderboard: '/api/leaderboard',
   archive: '/api/archive',
 } as const;

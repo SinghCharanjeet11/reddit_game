@@ -260,6 +260,21 @@ test('sharing: only after finishing, posted as the player under the pinned comme
   assert.equal(fake.comments.length, 2, 'pinned + one share');
 });
 
+test('joining: only for logged-in players, remembered for the next visit', async () => {
+  await openPost();
+  assert.equal((await call('POST', '/api/subscribe')).status, 401);
+
+  as('t2_alice', 'alice');
+  assert.equal((await call('GET', '/api/init')).json.joined, false);
+  const res = await call('POST', '/api/subscribe');
+  assert.equal(res.status, 200);
+  assert.deepEqual(fake.subscribed, ['t2_alice']);
+  assert.equal((await call('GET', '/api/init')).json.joined, true);
+
+  as('t2_bob', 'bob');
+  assert.equal((await call('GET', '/api/init')).json.joined, false);
+});
+
 test('a new day: new post and photo, yesterday in the archive, streaks follow only today', async () => {
   await openPost();
   const day1Post = context.postId;

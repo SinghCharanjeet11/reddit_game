@@ -27,6 +27,9 @@ type Props = {
   onGuess: (guess: Guess) => void;
   onSeeResults: () => void;
   onHelp: () => void;
+  /** First game: show a short hint for the step the player is on. */
+  coach: boolean;
+  onDismissCoach: () => void;
 };
 
 type Tab = 'when' | 'where';
@@ -42,7 +45,7 @@ const yearBounds = (tries: TryResult[]) => {
   return { min, max: Math.max(min, max) };
 };
 
-export const Play = ({ init, tries, finished, busy, error, onGuess, onSeeResults, onHelp }: Props) => {
+export const Play = ({ init, tries, finished, busy, error, onGuess, onSeeResults, onHelp, coach, onDismissCoach }: Props) => {
   const last = tries[tries.length - 1];
   const yearTry = tries.find((t) => t.year.direction === 'exact');
   const placeTry = tries.find((t) => t.place.found);
@@ -141,6 +144,7 @@ export const Play = ({ init, tries, finished, busy, error, onGuess, onSeeResults
         </div>
       ) : (
         <section className="flex flex-col gap-2">
+          {coach && <CoachHint step={coachStep(tries.length, tab)} onDismiss={onDismissCoach} />}
           <div role="tablist" className="grid grid-cols-2 gap-1 rounded-2xl border-2 border-ink bg-raised p-1 text-sm">
             <TabButton active={tab === 'when'} onClick={() => setTab('when')} done={!!yearTry}>
               <Icon name="calendar" />
@@ -177,7 +181,7 @@ export const Play = ({ init, tries, finished, busy, error, onGuess, onSeeResults
             )}
           </div>
 
-          {error && <p className="text-center text-xs text-cold">Couldn’t send that guess. Check your connection and try again.</p>}
+          {error && <p className="text-center text-xs text-cold-ink">Couldn’t send that guess. Check your connection and try again.</p>}
           <button className="btn-primary w-full" disabled={busy} onClick={submit}>
             {busy
               ? 'Developing…'
@@ -190,6 +194,40 @@ export const Play = ({ init, tries, finished, busy, error, onGuess, onSeeResults
     </div>
   );
 };
+
+/** The one hint that fits where the player is: the year, then the map, then reading the clues. */
+type CoachStep = 'year' | 'pin' | 'clues' | null;
+const coachStep = (triesMade: number, tab: Tab): CoachStep =>
+  triesMade === 0 ? (tab === 'when' ? 'year' : 'pin') : triesMade === 1 ? 'clues' : null;
+
+const HINTS: Record<Exclude<CoachStep, null>, ReactNode> = {
+  year: (
+    <>
+      Guess <b>when</b> and <b>where</b> this photo was taken. Start with the year: spin the wheels.
+    </>
+  ),
+  pin: (
+    <>
+      <b>Where</b> was it? Tap the map to drop a pin. Pinch or use + to zoom in.
+    </>
+  ),
+  clues: (
+    <>
+      Read your clues: <b>earlier</b> means an older year, and the arrow points toward the place. Each miss shows more of the photo.
+    </>
+  ),
+};
+
+const CoachHint = ({ step, onDismiss }: { step: CoachStep; onDismiss: () => void }) =>
+  step ? (
+    <div key={step} role="status" className="flex animate-fade-up items-start gap-2 rounded-2xl border-2 border-ink bg-[#fff8d6] py-2 pr-1 pl-3 text-[13px] leading-snug">
+      <Icon name="bulb" className="mt-0.5 h-4 w-4 shrink-0 text-grape" />
+      <p className="min-w-0 flex-1">{HINTS[step]}</p>
+      <button type="button" onClick={onDismiss} aria-label="Hide tips" className="-my-1 grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full text-muted hover:text-ink">
+        <Icon name="close" className="h-4 w-4" />
+      </button>
+    </div>
+  ) : null;
 
 /** The big line once the day is over: cheer for a win, and credit for a near miss. */
 const finishLine = (tries: TryResult[]) => {
@@ -221,9 +259,9 @@ const TabButton = ({ active, done, onClick, children }: { active: boolean; done:
     onClick={onClick}
     className={`inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 truncate rounded-xl px-2 py-1.5 font-semibold transition duration-150 ${
       active ? 'bg-card text-ink shadow-[0_2px_0_var(--color-ink)] ring-2 ring-ink' : 'text-muted hover:text-ink'
-    } ${done && !active ? 'text-exact' : ''}`}
+    } ${done && !active ? 'text-exact-ink' : ''}`}
   >
-    {done && <Icon name="check" className="h-3.5 w-3.5 text-exact" />}
+    {done && <Icon name="check" className="h-3.5 w-3.5 text-exact-ink" />}
     {children}
   </button>
 );

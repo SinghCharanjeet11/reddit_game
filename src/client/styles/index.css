@@ -51,6 +51,9 @@
   --color-warm: #f5c518;
   --color-hot: #43b649;
   --color-exact: #0c8c6a;
+  /* darker twins for small text on paper and tints (4.5:1 or better) */
+  --color-exact-ink: #0a7357;
+  --color-cold-ink: #c02a37;
 
   --animate-develop: develop 1.6s ease-out both;
   --animate-land: land 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;

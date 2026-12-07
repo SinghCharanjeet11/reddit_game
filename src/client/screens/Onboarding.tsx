@@ -1,6 +1,6 @@
 /**
- * First-time explainer: three quick animated cards (swipe or tap through), skippable.
- * No wall of text: one idea per card, shown rather than told.
+ * "How to play", behind the ? button: three quick animated cards (swipe or tap through).
+ * New players don't see it first: they learn from the hints in the Play screen.
  */
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { GAME_NAME, MAX_TRIES } from '../../shared/game';
@@ -50,7 +50,7 @@ export const Onboarding = ({ onDone }: { onDone: () => void }) => {
       <div className="flex items-center justify-between">
         <span className="title text-lg">{GAME_NAME}</span>
         <button type="button" className="btn-ghost" onClick={onDone}>
-          Skip
+          Close
         </button>
       </div>
 
@@ -69,7 +69,7 @@ export const Onboarding = ({ onDone }: { onDone: () => void }) => {
           ))}
         </div>
         <button className="btn-primary w-full" onClick={next}>
-          {last ? 'Develop today’s photo' : 'Next'}
+          {last ? 'Back to the photo' : 'Next'}
         </button>
       </div>
     </div>

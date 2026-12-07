@@ -44,6 +44,8 @@ export const App = () => {
           onGuess={(g) => void actions.submitGuess(g)}
           onSeeResults={actions.showResults}
           onHelp={actions.showHelp}
+          coach={state.coach}
+          onDismissCoach={actions.dismissCoach}
         />
       ) : null;
     case 'results':

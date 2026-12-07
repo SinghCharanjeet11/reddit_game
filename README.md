@@ -15,12 +15,14 @@ At the end you see where the whole subreddit guessed, and can share a spoiler-fr
 
 ### What's in it
 
+- **No rulebook up front:** a first-time player lands straight on the photo, with one short hint at each step (the year, the map, then how to read the clues). The 3 "how to play" cards sit behind the **?** button.
 - **Year wheels** like a phone's timer (century · decade · year). Years the clues have ruled out are dimmed, and the wheels move into the open range after each try.
 - **A cartoon world map** (d3-geo + world-atlas): tap to pin, pinch or use +/- to zoom; country names appear as you zoom in; earlier pins show arrows pointing the way.
 - **A cheerful look:** Fredoka + Nunito, sunny colours, press-down buttons, confetti when you win.
 - **The crowd:** everyone's first pins on a map and a histogram of year guesses, revealed only after you finish.
 - **Streaks, flair and a daily leaderboard** (ties go to fewer tries, then to whoever finished first; rank and crowd stats refresh while you look); a photo album of past days.
 - **Sharing:** one tap posts your grid as a reply under the pinned comment, as you (only when you tap it).
+- **Come back tomorrow:** the end screen counts down to the next photo and offers a one-tap **Join** for the subreddit, so the next photo lands in your feed (as you, only when you tap it).
 - **For moderators:** a new post every day at 00:00 UTC, and a form to queue your own photo (upload or path, credit, source link).
 - **Devvit Journeys** analytics: one journey per player per day, ending with win/score.
 

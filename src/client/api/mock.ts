@@ -17,6 +17,7 @@ import type {
   LeaderboardResponse,
   PuzzleAnswer,
   ShareResponse,
+  SubscribeResponse,
   TryResult,
 } from '../../shared/api';
 import { isFinished, isSolved, placeFeedback, sanitizeGuess, scoreDay, shareGrid, yearFeedback } from '../../shared/geo';
@@ -87,6 +88,7 @@ const fakeYears = Array.from({ length: Math.floor((YEAR_MAX - YEAR_MIN) / YEAR_B
 );
 
 let tries: TryResult[] = [];
+let joined = false;
 
 const crowd = (): CrowdStats => ({ players: 1284, pins: fakePins, yearHistogram: fakeYears, averageScore: 117, percentile: 72 });
 
@@ -115,6 +117,7 @@ const routes: Record<string, (body: unknown) => unknown> = {
       ? { streak: 0, bestStreak: 0, gamesPlayed: 0, averageScore: 0 }
       : { streak: 3, bestStreak: 7, gamesPlayed: 12, averageScore: 128 },
     playersToday: 1284,
+    joined,
   }),
 
   'POST /api/guess': (body): GuessResponse => {
@@ -138,6 +141,11 @@ const routes: Record<string, (body: unknown) => unknown> = {
   },
 
   'POST /api/share': (): ShareResponse => ({ type: 'share', commentUrl: null }),
+
+  'POST /api/subscribe': (): SubscribeResponse => {
+    joined = true;
+    return { type: 'subscribe', joined: true };
+  },
 
   'GET /api/leaderboard': (): LeaderboardResponse => ({
     type: 'leaderboard',

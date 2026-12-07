@@ -23,6 +23,7 @@ export const fake = {
   stickied: [] as string[],
   flair: [] as { username: string; text: string }[],
   failComments: false,
+  subscribed: [] as string[],
   reset() {
     kv.clear();
     hashes.clear();
@@ -34,6 +35,7 @@ export const fake = {
     fake.stickied = [];
     fake.flair = [];
     fake.failComments = false;
+    fake.subscribed = [];
     context.postId = undefined;
     context.userId = undefined;
   },
@@ -140,6 +142,11 @@ export const redis = {
 
 let nextId = 1;
 export const reddit = {
+  async subscribeToCurrentSubreddit() {
+    await tick();
+    if (!context.userId) throw new Error('no user');
+    if (!fake.subscribed.includes(context.userId)) fake.subscribed.push(context.userId);
+  },
   async getCurrentUsername() {
     await tick();
     return context.userId ? fake.users[context.userId] : undefined;
